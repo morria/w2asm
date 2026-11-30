@@ -57,7 +57,8 @@
 		td.loc { white-space: normal; }
 		th { color: #999; }
 		th.num, td.num { text-align: right; padding-right: 0; padding-left: 12px; }
-		tr.live td { font-weight: bold; }
+		td { border-bottom: 2px solid transparent; }
+		tr.live td { font-weight: bold; border-bottom-color: #e00; }
 
 		input {
 			font: inherit;
@@ -73,12 +74,12 @@
 		#map { display: block; width: 100%; margin: 2em 0 0; }
 		#map .land { fill: #ddd; fill-rule: evenodd; }
 		#map .rim { fill: none; stroke: #999; stroke-width: 0.3; }
-		#map .ray { stroke: #ff7700; stroke-width: 0.4; }
+		#map .ray { stroke: #e00; stroke-width: 0.4; }
 		#map .home { fill: none; stroke: currentColor; stroke-width: 0.5; }
 		#map circle { fill: currentColor; }
 		#map text { fill: currentColor; font-size: 5px; letter-spacing: 0.05em; }
-		#map .live circle, #map .live text { fill: #ff7700; }
-		#map .live text { font-weight: bold; }
+		#map .live circle, #map .live text { fill: #e00; }
+		#map .live text { font-weight: bold; text-decoration: underline; }
 
 		.dim { color: #999; }
 		.hide { display: none; }
@@ -87,8 +88,9 @@
 			body { background: #1a1a1a; color: #ccc; }
 			a { color: #ff9933; }
 			#map .land { fill: #333; }
-			#map .ray { stroke: #ff9933; }
-			#map .live circle, #map .live text { fill: #ff9933; }
+			tr.live td { border-bottom-color: #ff453a; }
+			#map .ray { stroke: #ff453a; }
+			#map .live circle, #map .live text { fill: #ff453a; }
 		}
 	</style>
 </head>
