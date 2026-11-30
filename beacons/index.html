@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Beacons &mdash; W2ASM</title>
+	<meta name="description" content="Which NCDXF/IARU HF beacon is transmitting right now on 20, 17, 15, 12 and 10 meters.">
+	<style>
+		body {
+			color: #444;
+			margin: 20px auto;
+			padding: 20px;
+			max-width: 500px;
+			font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+			font-size: 14px;
+			line-height: 20px;
+			text-rendering: optimizelegibility;
+		}
+
+		h1 {
+			font-weight: 100;
+			letter-spacing: 0.1em;
+			margin-bottom: 1em;
+		}
+
+		a {
+			color: #ff7700;
+			text-decoration: none;
+		}
+
+		a:hover { text-decoration: underline; }
+
+		#bands a { margin-right: 1em; }
+		#bands a[aria-current] { color: inherit; font-weight: bold; }
+
+		#call {
+			font-size: 32px;
+			line-height: 40px;
+			font-weight: 100;
+			letter-spacing: 0.1em;
+		}
+
+		table {
+			border-collapse: collapse;
+			width: 100%;
+			margin: 2em 0;
+			font-variant-numeric: tabular-nums;
+		}
+
+		th, td {
+			text-align: left;
+			font-weight: normal;
+			padding: 4px 12px 4px 0;
+			white-space: nowrap;
+		}
+
+		td.loc { white-space: normal; }
+		th { color: #999; }
+		th.num, td.num { text-align: right; padding-right: 0; padding-left: 12px; }
+		tr.live td { font-weight: bold; }
+
+		input {
+			font: inherit;
+			color: inherit;
+			background: none;
+			border: 0;
+			border-bottom: 1px solid #999;
+			border-radius: 0;
+			width: 5em;
+			padding: 0;
+		}
+
+		.dim { color: #999; }
+		.hide { display: none; }
+
+		@media (prefers-color-scheme: dark) {
+			body { background: #1a1a1a; color: #ccc; }
+			a { color: #ff9933; }
+		}
+	</style>
+</head>
+<body>
+	<h1>BEACONS</h1>
+
+	<p id="bands"></p>
+
+	<p>
+		<span id="call">&nbsp;</span><br>
+		<span id="where">&nbsp;</span> on <span id="freq"></span><br>
+		<span class="dim">Next <span id="next"></span> &middot; <span id="clock"></span></span>
+	</p>
+
+	<table>
+		<thead>
+			<tr>
+				<th>Beacon</th>
+				<th></th>
+				<th class="num path hide">Bearing</th>
+				<th class="num">Next</th>
+			</tr>
+		</thead>
+		<tbody id="rows"></tbody>
+	</table>
+
+	<p>
+		<label for="grid">Your grid</label>
+		<input id="grid" placeholder="FN30" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+		<span class="dim" id="gridnote"></span>
+	</p>
+
+	<p>
+		The eighteen <a href="https://www.ncdxf.org/beacon/">NCDXF/IARU beacons</a> take turns on
+		14.100, 18.110, 21.150, 24.930 and 28.200 MHz. Each sends its callsign and four dashes
+		at 100 W, 10 W, 1 W and 100 mW, then moves up a band. The cycle repeats every three minutes.
+	</p>
+
+	<p class="dim">
+		Timing follows your device's clock. Beacons do go off the air;
+		NCDXF lists current status.
+	</p>
+
+	<p><a href="https://w2asm.com">&larr; W2ASM</a></p>
+
+	<script>
+	(function () {
+		var BANDS = [
+			{ name: "20m", mhz: "14.100" },
+			{ name: "17m", mhz: "18.110" },
+			{ name: "15m", mhz: "21.150" },
+			{ name: "12m", mhz: "24.930" },
+			{ name: "10m", mhz: "28.200" }
+		];
+
+		// In transmission order. At 00:00 of each three-minute cycle the first
+		// beacon is on 14.100; every ten seconds each beacon moves up one band.
+		var BEACONS = [
+			["4U1UN", "New York City, United Nations", "FN30as"],
+			["VE8AT", "Inuvik, Canada", "CP38gh"],
+			["W6WX", "Mt. Umunhum, California", "CM97bd"],
+			["KH6RS", "Maui, Hawaii", "BL10ts"],
+			["ZL6B", "Masterton, New Zealand", "RE78tw"],
+			["VK6RBP", "Roleystone, Australia", "OF87av"],
+			["JA2IGY", "Mt. Asama, Japan", "PM84jk"],
+			["RR9O", "Novosibirsk, Russia", "NO14kx"],
+			["VR2B", "Hong Kong", "OL72bg"],
+			["4S7B", "Colombo, Sri Lanka", "MJ96wv"],
+			["ZS6DN", "Pretoria, South Africa", "KG33xi"],
+			["5Z4B", "Kimathi, Kenya", "KI88kv"],
+			["4X6TU", "Tel Aviv, Israel", "KM72jb"],
+			["OH2B", "Lohja, Finland", "KP20eh"],
+			["CS3B", "São Jorge, Madeira", "IM12jt"],
+			["LU4AA", "Buenos Aires, Argentina", "GF05tj"],
+			["OA4B", "Lima, Peru", "FH17mw"],
+			["YV5B", "Caracas, Venezuela", "FK60nd"]
+		];
+
+		var N = BEACONS.length, SLOT = 10, CYCLE = N * SLOT;
+		var $ = function (id) { return document.getElementById(id); };
+
+		function store(key, value) {
+			try {
+				if (value === undefined) return localStorage.getItem(key);
+				localStorage.setItem(key, value);
+			} catch (e) { return null; }
+		}
+
+		// Maidenhead locator (4 or 6 characters) to the center of the square.
+		function locate(grid) {
+			var g = grid.trim().toUpperCase();
+			if (!/^[A-R]{2}[0-9]{2}([A-X]{2})?$/.test(g)) return null;
+			var lon = (g.charCodeAt(0) - 65) * 20 - 180 + (+g[2]) * 2;
+			var lat = (g.charCodeAt(1) - 65) * 10 - 90 + (+g[3]);
+			if (g.length === 6) {
+				lon += (g.charCodeAt(4) - 65) / 12 + 1 / 24;
+				lat += (g.charCodeAt(5) - 65) / 24 + 1 / 48;
+			} else {
+				lon += 1;
+				lat += 0.5;
+			}
+			return [lat, lon];
+		}
+
+		function path(a, b) {
+			var r = Math.PI / 180;
+			var p1 = a[0] * r, p2 = b[0] * r, dl = (b[1] - a[1]) * r;
+			var y = Math.sin(dl) * Math.cos(p2);
+			var x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+			var c = Math.acos(Math.max(-1, Math.min(1,
+				Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl))));
+			return {
+				bearing: (Math.round(Math.atan2(y, x) / r) + 360) % 360,
+				km: Math.round(c * 6371)
+			};
+		}
+
+		function mmss(s) {
+			return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+		}
+
+		var band = 0;
+		var wanted = (location.hash || "").slice(1) || store("beacons.band");
+		BANDS.forEach(function (b, i) { if (b.name === wanted) band = i; });
+
+		// Band buttons
+		var buttons = BANDS.map(function (b, i) {
+			var el = document.createElement("a");
+			el.href = "#" + b.name;
+			el.textContent = b.name;
+			el.addEventListener("click", function (e) { e.preventDefault(); select(i); });
+			$("bands").appendChild(el);
+			return el;
+		});
+
+		// Schedule rows
+		var rows = BEACONS.map(function (b) {
+			var tr = document.createElement("tr");
+			tr.innerHTML = "<td>" + b[0] + "</td><td class=\"loc\">" + b[1] + "</td>" +
+				"<td class=\"num path hide\"></td><td class=\"num\"></td>";
+			$("rows").appendChild(tr);
+			return tr;
+		});
+
+		function select(i) {
+			band = i;
+			store("beacons.band", BANDS[i].name);
+			try { history.replaceState(null, "", "#" + BANDS[i].name); } catch (e) {}
+			buttons.forEach(function (el, j) {
+				if (j === i) el.setAttribute("aria-current", "true");
+				else el.removeAttribute("aria-current");
+			});
+			$("freq").textContent = BANDS[i].mhz + " MHz";
+			lastSlot = -1;
+			tick();
+		}
+
+		function setGrid(value) {
+			var here = locate(value);
+			var cells = document.querySelectorAll(".path");
+			for (var i = 0; i < cells.length; i++) cells[i].classList.toggle("hide", !here);
+			$("gridnote").textContent = here ? ""
+				: value.trim() ? "four or six characters, like FN30 or FN30as"
+				: "for bearing and distance";
+			if (!here) return;
+			rows.forEach(function (tr, k) {
+				var p = path(here, locate(BEACONS[k][2]));
+				tr.cells[2].textContent = p.bearing + "° " + p.km.toLocaleString() + " km";
+			});
+		}
+
+		var lastSlot = -1;
+
+		function tick() {
+			var ms = Date.now();
+			var t = (ms / 1000) % CYCLE;       // seconds into the 3-minute cycle
+			var slot = Math.floor(t / SLOT);
+			var into = t - slot * SLOT;
+
+			$("clock").textContent = new Date(ms).toISOString().slice(11, 19) + " UTC";
+
+			var live = (slot - band + N) % N;
+			var left = Math.ceil(SLOT - into);
+			$("next").textContent = BEACONS[(live + 1) % N][0] + " in " + left + " s";
+
+			rows.forEach(function (tr, k) {
+				if (k === live) { tr.cells[3].textContent = "on air"; return; }
+				var start = ((k + band) % N) * SLOT;
+				tr.cells[3].textContent = mmss(Math.ceil((start - t + CYCLE) % CYCLE));
+			});
+
+			if (slot === lastSlot) return;
+			lastSlot = slot;
+			$("call").textContent = BEACONS[live][0];
+			$("where").textContent = BEACONS[live][1];
+			rows.forEach(function (tr, k) { tr.classList.toggle("live", k === live); });
+		}
+
+		$("grid").value = store("beacons.grid") || "";
+		$("grid").addEventListener("input", function () {
+			store("beacons.grid", this.value.trim());
+			setGrid(this.value);
+		});
+		setGrid($("grid").value);
+
+		select(band);
+		setInterval(tick, 100);
+	})();
+	</script>
+</body>
+</html>
