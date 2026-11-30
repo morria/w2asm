@@ -70,12 +70,25 @@
 			padding: 0;
 		}
 
+		#map { display: block; width: 100%; margin: 2em 0 0; }
+		#map .land { fill: #ddd; fill-rule: evenodd; }
+		#map .rim { fill: none; stroke: #999; stroke-width: 0.3; }
+		#map .ray { stroke: #ff7700; stroke-width: 0.4; }
+		#map .home { fill: none; stroke: currentColor; stroke-width: 0.5; }
+		#map circle { fill: currentColor; }
+		#map text { fill: currentColor; font-size: 5px; letter-spacing: 0.05em; }
+		#map .live circle, #map .live text { fill: #ff7700; }
+		#map .live text { font-weight: bold; }
+
 		.dim { color: #999; }
 		.hide { display: none; }
 
 		@media (prefers-color-scheme: dark) {
 			body { background: #1a1a1a; color: #ccc; }
 			a { color: #ff9933; }
+			#map .land { fill: #333; }
+			#map .ray { stroke: #ff9933; }
+			#map .live circle, #map .live text { fill: #ff9933; }
 		}
 	</style>
 </head>
@@ -89,6 +102,14 @@
 		<span id="where">&nbsp;</span> on <span id="freq"></span><br>
 		<span class="dim">Next <span id="next"></span> &middot; <span id="clock"></span></span>
 	</p>
+
+	<svg id="map" viewBox="-102 -102 204 204" role="img" aria-label="Map of the beacons centered on your location">
+		<path class="land" id="land"/>
+		<circle class="rim" r="100"/>
+		<line class="ray" id="ray"/>
+		<path class="home" d="M-1.5 0h3M0 -1.5v3"/>
+		<g id="dots"></g>
+	</svg>
 
 	<table>
 		<thead>
@@ -193,6 +214,88 @@
 			};
 		}
 
+		// Azimuthal equidistant projection about `c`: distance from the middle of
+		// the map is distance over the ground, direction is compass bearing.
+		// The rim of the map (radius 100) is the antipode.
+		function project(c, lat, lon) {
+			var r = Math.PI / 180;
+			var p1 = c[0] * r, p2 = lat * r, dl = (lon - c[1]) * r;
+			var cosc = Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl);
+			var d = Math.acos(Math.max(-1, Math.min(1, cosc))) / Math.PI * 100;
+			var az = Math.atan2(Math.sin(dl) * Math.cos(p2),
+				Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl));
+			return [d * Math.sin(az), -d * Math.cos(az)];
+		}
+
+		// Longitude step from a to b the short way round; rings may cross
+		// the antimeridian.
+		function step(a, b) {
+			var d = b - a;
+			return d > 180 ? d - 360 : d < -180 ? d + 360 : d;
+		}
+
+		// Is the point inside the ring? Walk due south from the point and
+		// count the edges crossed. Only a ring that circles the globe in
+		// longitude (Antarctica) has the south pole inside it.
+		function inside(ring, lat, lon) {
+			var cross = false, net = 0;
+			for (var i = 2; i < ring.length; i += 2) {
+				var x0 = ring[i - 2] / 10, y0 = ring[i - 1] / 10;
+				var dx = step(x0, ring[i] / 10);
+				net += dx;
+				if (!dx) continue;
+				var t = step(x0, lon) / dx;
+				if (t >= 0 && t < 1 && y0 + t * (ring[i + 1] / 10 - y0) < lat) cross = !cross;
+			}
+			return cross !== (Math.abs(net) > 180);
+		}
+
+		var land = null, center = null, spots = [];
+
+		function drawLand() {
+			if (!land || !center) return;
+			var d = [], flipped = false;
+			var alat = -center[0], alon = center[1] > 0 ? center[1] - 180 : center[1] + 180;
+			land.forEach(function (ring) {
+				// Land that contains the antipode wraps around the rim, so its
+				// inside and outside trade places on the map.
+				if (inside(ring, alat, alon)) flipped = !flipped;
+				for (var i = 0; i < ring.length; i += 2) {
+					var x = ring[i] / 10, y = ring[i + 1] / 10;
+					if (i) {
+						var px = ring[i - 2] / 10, py = ring[i - 1] / 10;
+						var dx = step(px, x);
+						var n = Math.ceil(Math.max(Math.abs(dx), Math.abs(y - py)) / 2);
+						for (var k = 1; k < n; k++) {
+							var q = project(center, py + (y - py) * k / n, px + dx * k / n);
+							d.push("L" + q[0].toFixed(1) + " " + q[1].toFixed(1));
+						}
+					}
+					var p = project(center, y, x);
+					d.push((i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1));
+				}
+				d.push("Z");
+			});
+			if (flipped) d.push("M-100 0A100 100 0 1 0 100 0A100 100 0 1 0 -100 0Z");
+			$("land").setAttribute("d", d.join(""));
+		}
+
+		function drawMap(c) {
+			center = c;
+			drawLand();
+			spots = BEACONS.map(function (b, k) {
+				var at = locate(b[2]), p = project(c, at[0], at[1]);
+				var left = p[0] > 55;
+				dots[k].firstChild.setAttribute("cx", p[0].toFixed(1));
+				dots[k].firstChild.setAttribute("cy", p[1].toFixed(1));
+				dots[k].lastChild.setAttribute("x", (p[0] + (left ? -2.5 : 2.5)).toFixed(1));
+				dots[k].lastChild.setAttribute("y", (p[1] + 1.8).toFixed(1));
+				dots[k].lastChild.setAttribute("text-anchor", left ? "end" : "start");
+				return p;
+			});
+			lastSlot = -1;
+		}
+
 		function mmss(s) {
 			return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
 		}
@@ -220,6 +323,20 @@
 			return tr;
 		});
 
+		// Map markers
+		var SVG = "http://www.w3.org/2000/svg";
+		var dots = BEACONS.map(function (b) {
+			var g = document.createElementNS(SVG, "g");
+			var c = document.createElementNS(SVG, "circle");
+			c.setAttribute("r", "1.3");
+			var t = document.createElementNS(SVG, "text");
+			t.textContent = b[0];
+			g.appendChild(c);
+			g.appendChild(t);
+			$("dots").appendChild(g);
+			return g;
+		});
+
 		function select(i) {
 			band = i;
 			store("beacons.band", BANDS[i].name);
@@ -240,6 +357,7 @@
 			$("gridnote").textContent = here ? ""
 				: value.trim() ? "four or six characters, like FN30 or FN30as"
 				: "for bearing and distance";
+			drawMap(here || locate("FN30"));
 			if (!here) return;
 			rows.forEach(function (tr, k) {
 				var p = path(here, locate(BEACONS[k][2]));
@@ -272,16 +390,28 @@
 			$("call").textContent = BEACONS[live][0];
 			$("where").textContent = BEACONS[live][1];
 			rows.forEach(function (tr, k) { tr.classList.toggle("live", k === live); });
+			dots.forEach(function (g, k) { g.setAttribute("class", k === live ? "live" : ""); });
+			$("dots").appendChild(dots[live]);
+			$("ray").setAttribute("x2", spots[live][0].toFixed(1));
+			$("ray").setAttribute("y2", spots[live][1].toFixed(1));
 		}
 
 		$("grid").value = store("beacons.grid") || "";
 		$("grid").addEventListener("input", function () {
 			store("beacons.grid", this.value.trim());
 			setGrid(this.value);
+			tick();
 		});
 		setGrid($("grid").value);
 
 		select(band);
+
+		if (window.fetch) {
+			fetch("land.json").then(function (r) { return r.json(); }).then(function (rings) {
+				land = rings;
+				drawLand();
+			}).catch(function () {});
+		}
 		setInterval(tick, 100);
 	})();
 	</script>
