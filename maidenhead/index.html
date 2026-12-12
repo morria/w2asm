@@ -159,20 +159,16 @@
 		}
 
 		.label span {
-			display: inline-block;
-			padding: 2px 7px;
-			border-radius: 5px;
-			background: rgba(255, 255, 255, 0.88);
-			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-			color: #222;
-			font-size: 13px;
-			line-height: 18px;
-			font-weight: 500;
-			letter-spacing: 0.05em;
+			color: #000;
+			font-size: 12px;
+			line-height: 22px;
+			font-weight: 600;
+			letter-spacing: 0.06em;
 			font-variant-numeric: tabular-nums;
+			text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 6px #fff;
 		}
 
-		.label.big span { font-size: 15px; }
+		.label.big span { font-size: 14px; }
 
 		.leaflet-control-attribution { font-size: 10px; }
 
@@ -197,7 +193,7 @@
 			#q::placeholder { color: #555; }
 			#me:hover, #me.busy, #levels li.on span:first-child { color: #ff9933; }
 			.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85); }
-			.label span { background: rgba(30, 30, 30, 0.88); color: #eee; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+			.label span { color: rgba(255, 255, 255, 0.8); text-shadow: 0 0 2px #000, 0 0 4px #000, 0 0 6px #000; }
 			#copyll { border-color: #444; }
 			#copyll:hover { color: #ff9933; border-color: #ff9933; }
 			#toast { background: rgba(240, 240, 240, 0.92); color: #111; }
@@ -328,9 +324,13 @@
 			return best;
 		}
 
+		var LINE_PX = 48, LABEL_PX = 110;
+
 		function drawGrid() {
 			gridLayer.clearLayers();
-			var z = map.getZoom(), lv = levelFor(z, 56);
+			// Lines for every level whose cells are comfortably big; labels
+			// only for the level with plenty of room, so they don't crowd.
+			var z = map.getZoom(), lv = levelFor(z, LINE_PX), lab = levelFor(z, LABEL_PX);
 			var b = map.getBounds().pad(0.1);
 			var perDeg = 256 * Math.pow(2, z) / 360;
 
@@ -342,20 +342,20 @@
 				var y1 = Math.min(90, b.getNorth());
 				var style = {
 					renderer: renderer, interactive: false, color: LINE,
-					weight: k === lv ? 1 : 2,
-					opacity: k === lv ? 0.4 : 0.6
+					weight: k === lv ? 0.8 : 1.6,
+					opacity: k === lv ? 0.3 : 0.5
 				};
 				var lines = [];
 				for (var x = x0; x <= x1 + 1e-9; x += w) lines.push([[y0, x], [y1, x]]);
 				for (var y = y0; y <= y1 + 1e-9; y += h) lines.push([[y, x0], [y, x1]]);
 				gridLayer.addLayer(L.polyline(lines, style));
 
-				if (k !== lv) continue;
+				if (k !== lab) continue;
 				var cellPx = w * perDeg;
 				for (x = x0; x < x1; x += w) {
 					for (y = y0; y < y1; y += h) {
 						var code = tidy(encode(y + h / 2, x + w / 2, 2 * (k + 1)));
-						var text = cellPx >= 34 + code.length * 10 ? code : code.slice(-2);
+						var text = cellPx >= 40 + code.length * 9 ? code : code.slice(-2);
 						gridLayer.addLayer(L.marker([y + h / 2, x + w / 2], {
 							interactive: false,
 							keyboard: false,
@@ -471,7 +471,7 @@
 
 		map.on("click", function (e) {
 			picked = { lat: e.latlng.lat, lon: wrap(e.latlng.lng) };
-			var lv = levelFor(map.getZoom(), 56);
+			var lv = levelFor(map.getZoom(), LABEL_PX);
 			// Tapping shows at least a square; fields alone are rarely what anyone wants.
 			lv = Math.max(lv, 1);
 			show(encode(picked.lat, picked.lon, 2 * (lv + 1)), false);
