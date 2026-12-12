@@ -5,9 +5,12 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<title>Maidenhead &mdash; W2ASM</title>
 	<meta name="description" content="Find any Maidenhead grid locator on a map, or tap the map to see the locator for that spot.">
-	<link rel="stylesheet" href="leaflet.css">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<link rel="stylesheet" href="/maidenhead/leaflet.css">
 	<style>
-		html, body { height: 100%; margin: 0; }
+		html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 
 		body {
 			color: #444;
@@ -171,7 +174,7 @@
 		<p id="where"></p>
 	</div>
 
-	<script src="leaflet.js"></script>
+	<script src="/maidenhead/leaflet.js"></script>
 	<script>
 	(function () {
 		var $ = function (id) { return document.getElementById(id); };
@@ -348,8 +351,18 @@
 			}
 		}
 
+		// The address bar always names what is on screen, as
+		// /maidenhead/FN31pr, so it can be copied and shared.
 		function setHash(code) {
-			try { history.replaceState(null, "", code ? "#" + code : location.pathname); } catch (e) {}
+			try { history.replaceState(null, "", "/maidenhead/" + (code || "")); } catch (e) {}
+		}
+
+		// Locator from the address: /maidenhead/FN31pr, ?FN31pr or #FN31pr.
+		function fromURL() {
+			var m = location.pathname.match(/\/maidenhead\/([^\/]+)\/?$/);
+			var t = m ? m[1] : location.search.slice(1).replace(/^(grid|q|loc)=/i, "") || location.hash.slice(1);
+			try { t = decodeURIComponent(t); } catch (e) { return ""; }
+			return decode(t) ? t : "";
 		}
 
 		// Show a locator: outline it, list it at every precision, and
@@ -449,16 +462,17 @@
 		});
 
 		window.addEventListener("hashchange", function () {
-			var h = decodeURIComponent(location.hash.slice(1));
-			if (h && decode(h) && h.toUpperCase() !== $("q").value.toUpperCase()) { picked = null; show(h, true); }
+			var h = fromURL();
+			if (h && h.toUpperCase() !== $("q").value.toUpperCase()) { picked = null; show(h, true); }
 		});
 
 		// --- Start --------------------------------------------------------
 
 		// Start on the whole world, never anyone's home.
 		map.setView([30, -20], window.innerWidth >= 1100 ? 3 : 2);
-		var start = decodeURIComponent(location.hash.slice(1));
-		if (start && decode(start)) { show(start, false); fit(decode(start).bounds); }
+		var start = fromURL();
+		if (start) { show(start, false); fit(decode(start).bounds); }
+		else if (location.pathname !== "/maidenhead/") setHash("");
 		drawGrid();
 	})();
 	</script>

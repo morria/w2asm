@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Not found &mdash; W2ASM</title>
+	<script>
+		// GitHub Pages has no rewrites, so /maidenhead/FN31pr lands here.
+		// Load the map page in place, keeping the address as it is.
+		if (/^\/maidenhead\/[^\/]+\/?$/i.test(location.pathname)) {
+			document.documentElement.style.visibility = "hidden";
+			fetch("/maidenhead/").then(function (r) { return r.text(); }).then(function (html) {
+				document.open();
+				document.write(html);
+				document.close();
+			}, function () { location.replace("/maidenhead/?" + location.pathname.split("/")[2]); });
+		}
+	</script>
+	<style>
+		body {
+			color: #444;
+			margin: 20px auto;
+			padding: 20px;
+			max-width: 500px;
+			font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+			font-size: 14px;
+			line-height: 20px;
+		}
+		h1 { font-weight: 100; letter-spacing: 0.1em; margin-bottom: 1em; }
+		a { color: #ff7700; text-decoration: none; }
+		a:hover { text-decoration: underline; }
+		@media (prefers-color-scheme: dark) {
+			body { background: #1a1a1a; color: #ccc; }
+			a { color: #ff9933; }
+		}
+	</style>
+</head>
+<body>
+	<h1>NOT FOUND</h1>
+	<p>Nothing here. <a href="/">&larr; W2ASM</a></p>
+</body>
+</html>
