@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>Maidenhead &mdash; W2ASM</title>
+	<meta name="description" content="Find any Maidenhead grid locator on a map, or tap the map to see the locator for that spot.">
+	<link rel="stylesheet" href="leaflet.css">
+	<style>
+		html, body { height: 100%; margin: 0; }
+
+		body {
+			color: #444;
+			font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+			font-size: 14px;
+			line-height: 20px;
+			text-rendering: optimizelegibility;
+		}
+
+		#map {
+			position: fixed;
+			inset: 0;
+			background: #e8e8e8;
+		}
+
+		a { color: #ff7700; text-decoration: none; }
+		a:hover { text-decoration: underline; }
+
+		#panel {
+			position: absolute;
+			z-index: 1000;
+			top: max(12px, env(safe-area-inset-top));
+			left: max(12px, env(safe-area-inset-left));
+			width: 280px;
+			box-sizing: border-box;
+			padding: 16px 18px 14px;
+			background: rgba(255, 255, 255, 0.94);
+			-webkit-backdrop-filter: blur(8px);
+			backdrop-filter: blur(8px);
+			border-radius: 10px;
+			box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
+		}
+
+		h1 {
+			margin: 0 0 10px;
+			font-size: 14px;
+			font-weight: 100;
+			letter-spacing: 0.1em;
+		}
+
+		h1 a { color: inherit; }
+
+		form { display: flex; align-items: center; gap: 8px; margin: 0; }
+
+		#q {
+			flex: 1;
+			min-width: 0;
+			font: inherit;
+			font-size: 28px;
+			line-height: 36px;
+			font-weight: 100;
+			letter-spacing: 0.08em;
+			color: inherit;
+			background: none;
+			border: 0;
+			border-bottom: 1px solid #bbb;
+			border-radius: 0;
+			padding: 0;
+			outline: none;
+		}
+
+		#q:focus { border-bottom-color: #ff7700; }
+		#q::placeholder { color: #ccc; }
+
+		#me {
+			flex: none;
+			width: 32px;
+			height: 32px;
+			padding: 0;
+			border: 0;
+			background: none;
+			color: #999;
+			cursor: pointer;
+		}
+
+		#me:hover, #me.busy { color: #ff7700; }
+		#me svg { display: block; margin: auto; }
+
+		#note { color: #999; margin: 8px 0 0; }
+		#note:empty { display: none; }
+
+		#levels { list-style: none; margin: 6px 0 0; padding: 0; }
+		#levels:empty { display: none; }
+
+		#levels li {
+			display: flex;
+			justify-content: space-between;
+			padding: 3px 0;
+			cursor: pointer;
+			font-variant-numeric: tabular-nums;
+		}
+
+		#levels li span:first-child { letter-spacing: 0.06em; }
+		#levels li span:last-child { color: #999; }
+		#levels li.on span:first-child { color: #ff7700; font-weight: bold; }
+		#levels li:hover span:first-child { text-decoration: underline; }
+
+		#where { color: #999; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+		#where:empty { display: none; }
+
+		.label {
+			color: rgba(0, 0, 0, 0.55);
+			font-size: 11px;
+			line-height: 14px;
+			letter-spacing: 0.06em;
+			text-align: center;
+			white-space: nowrap;
+			pointer-events: none;
+			text-shadow: 0 0 3px #fff, 0 0 3px #fff;
+		}
+
+		.label.big { font-size: 13px; }
+
+		.leaflet-control-attribution { font-size: 10px; }
+
+		@media (max-width: 520px) {
+			#panel {
+				right: max(12px, env(safe-area-inset-right));
+				width: auto;
+				padding: 12px 14px 10px;
+			}
+			h1 { margin-bottom: 4px; }
+			#levels { display: flex; flex-wrap: wrap; gap: 0 14px; }
+			#levels li span:last-child { display: none; }
+		}
+
+		@media (prefers-color-scheme: dark) {
+			body { color: #ccc; }
+			a { color: #ff9933; }
+			#map { background: #262626; }
+			#panel { background: rgba(26, 26, 26, 0.92); box-shadow: 0 2px 14px rgba(0, 0, 0, 0.5); }
+			#q { border-bottom-color: #555; }
+			#q:focus { border-bottom-color: #ff9933; }
+			#q::placeholder { color: #555; }
+			#me:hover, #me.busy, #levels li.on span:first-child { color: #ff9933; }
+			.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85); }
+			.label { color: rgba(255, 255, 255, 0.6); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+			.leaflet-bar a, .leaflet-control-attribution { background: #2a2a2a !important; color: #ccc !important; }
+			.leaflet-control-attribution a { color: #ff9933 !important; }
+		}
+	</style>
+</head>
+<body>
+	<div id="map"></div>
+
+	<div id="panel">
+		<h1><a href="/">W2ASM</a> &middot; MAIDENHEAD</h1>
+		<form id="find" autocomplete="off">
+			<input id="q" placeholder="FN31pr" maxlength="10" enterkeyhint="go"
+				autocapitalize="characters" autocorrect="off" spellcheck="false"
+				aria-label="Grid locator">
+			<button id="me" type="button" title="Where am I?" aria-label="Show my location">
+				<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+					<circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/>
+					<path d="M10 1v3M10 16v3M1 10h3M16 10h3"/>
+				</svg>
+			</button>
+		</form>
+		<p id="note">Type a grid, or tap the map.</p>
+		<ul id="levels"></ul>
+		<p id="where"></p>
+	</div>
+
+	<script src="leaflet.js"></script>
+	<script>
+	(function () {
+		var $ = function (id) { return document.getElementById(id); };
+		var A = 65;
+
+		// Size in degrees (longitude, latitude) of a field, square, subsquare
+		// and extended square: 2, 4, 6 and 8 characters.
+		var SIZE = [[20, 10], [2, 1], [1 / 12, 1 / 24], [1 / 120, 1 / 240]];
+		var NAME = ["field", "square", "subsquare", "extended square"];
+
+		function wrap(lon) { return ((lon + 180) % 360 + 360) % 360 - 180; }
+
+		// Latitude/longitude to a locator of 2, 4, 6 or 8 characters.
+		function encode(lat, lon, len) {
+			var x = wrap(lon) + 180, y = Math.min(Math.max(lat + 90, 0), 179.9999999);
+			var out = "";
+			for (var i = 0; i < len / 2; i++) {
+				var w = SIZE[i][0], h = SIZE[i][1];
+				var cx = Math.floor(x / w), cy = Math.floor(y / h);
+				x -= cx * w; y -= cy * h;
+				out += i % 2
+					? "" + cx + cy
+					: String.fromCharCode((i ? 97 : A) + cx, (i ? 97 : A) + cy);
+			}
+			return out;
+		}
+
+		// Locator to its bounds [[south, west], [north, east]], or null.
+		function decode(text) {
+			var g = text.replace(/\s+/g, "");
+			if (!/^[A-R]{2}([0-9]{2}([A-X]{2}([0-9]{2})?)?)?$/i.test(g)) return null;
+			g = g.toUpperCase();
+			var west = -180, south = -90, n = g.length / 2;
+			for (var i = 0; i < n; i++) {
+				var a = g[2 * i], b = g[2 * i + 1];
+				var cx = i % 2 ? +a : a.charCodeAt(0) - A;
+				var cy = i % 2 ? +b : b.charCodeAt(0) - A;
+				west += cx * SIZE[i][0];
+				south += cy * SIZE[i][1];
+			}
+			var s = SIZE[n - 1];
+			return { code: tidy(g), level: n - 1, bounds: [[south, west], [south + s[1], west + s[0]]] };
+		}
+
+		// FN31PR12 -> FN31pr12, the usual way to write it.
+		function tidy(g) {
+			return g.slice(0, 4).toUpperCase() + g.slice(4, 6).toLowerCase() + g.slice(6);
+		}
+
+		function latlon(lat, lon) {
+			return Math.abs(lat).toFixed(4) + "° " + (lat < 0 ? "S" : "N") + ", " +
+				Math.abs(lon).toFixed(4) + "° " + (lon < 0 ? "W" : "E");
+		}
+
+		// --- Map ---------------------------------------------------------
+
+		var map = L.map("map", {
+			zoomControl: false,
+			worldCopyJump: true,
+			zoomSnap: 0.25,
+			minZoom: 2,
+			maxZoom: 18,
+			maxBounds: [[-85, -1e5], [85, 1e5]],
+			maxBoundsViscosity: 1
+		});
+		L.control.zoom({ position: "bottomright" }).addTo(map);
+		L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+			maxZoom: 19,
+			attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+		}).addTo(map);
+		map.attributionControl.setPrefix(false);
+
+		var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+		var ACCENT = dark ? "#ff9933" : "#ff7700";
+		var LINE = dark ? "#fff" : "#000";
+
+		var gridLayer = L.layerGroup().addTo(map);
+		var pickLayer = L.layerGroup().addTo(map);
+		var renderer = L.canvas({ padding: 0.2 });
+
+		// The finest level whose cells are at least `px` wide on screen.
+		function levelFor(zoom, px) {
+			var perDeg = 256 * Math.pow(2, zoom) / 360, best = 0;
+			for (var i = 0; i < SIZE.length; i++) if (SIZE[i][0] * perDeg >= px) best = i;
+			return best;
+		}
+
+		function drawGrid() {
+			gridLayer.clearLayers();
+			var z = map.getZoom(), lv = levelFor(z, 56);
+			var b = map.getBounds().pad(0.1);
+			var perDeg = 256 * Math.pow(2, z) / 360;
+
+			for (var k = 0; k <= lv; k++) {
+				var w = SIZE[k][0], h = SIZE[k][1];
+				var x0 = Math.floor((b.getWest() + 180) / w) * w - 180;
+				var x1 = b.getEast();
+				var y0 = Math.max(-90, Math.floor((b.getSouth() + 90) / h) * h - 90);
+				var y1 = Math.min(90, b.getNorth());
+				var style = {
+					renderer: renderer, interactive: false, color: LINE,
+					weight: k === lv ? 0.6 : 1.4,
+					opacity: k === lv ? 0.25 : 0.4
+				};
+				var lines = [];
+				for (var x = x0; x <= x1 + 1e-9; x += w) lines.push([[y0, x], [y1, x]]);
+				for (var y = y0; y <= y1 + 1e-9; y += h) lines.push([[y, x0], [y, x1]]);
+				gridLayer.addLayer(L.polyline(lines, style));
+
+				if (k !== lv) continue;
+				var cellPx = w * perDeg;
+				for (x = x0; x < x1; x += w) {
+					for (y = y0; y < y1; y += h) {
+						var code = tidy(encode(y + h / 2, x + w / 2, 2 * (k + 1)));
+						var text = cellPx >= 26 + code.length * 8 ? code : code.slice(-2);
+						gridLayer.addLayer(L.marker([y + h / 2, x + w / 2], {
+							interactive: false,
+							keyboard: false,
+							icon: L.divIcon({
+								className: "label" + (text.length > 2 ? "" : " big"),
+								html: text,
+								iconSize: [90, 14],
+								iconAnchor: [45, 7]
+							})
+						}));
+					}
+				}
+			}
+		}
+
+		map.on("moveend zoomend", drawGrid);
+
+		// --- Selection ----------------------------------------------------
+
+		var picked = null; // { lat, lon } when chosen by tapping the map
+
+		function outline(sel) {
+			pickLayer.clearLayers();
+			L.rectangle(sel.bounds, {
+				color: ACCENT, weight: 2.5, fillColor: ACCENT, fillOpacity: 0.12, interactive: false
+			}).addTo(pickLayer);
+			if (picked) {
+				L.circleMarker([picked.lat, picked.lon], {
+					radius: 5, color: "#fff", weight: 2, fillColor: ACCENT, fillOpacity: 1, interactive: false
+				}).addTo(pickLayer);
+			}
+		}
+
+		function fit(bounds) {
+			// Leave room around the square so its neighbors show too.
+			var small = window.innerWidth <= 520;
+			var panel = $("panel").getBoundingClientRect();
+			var mx = Math.round(window.innerWidth * 0.15), my = Math.round(window.innerHeight * 0.15);
+			map.flyToBounds(bounds, {
+				paddingTopLeft: small ? [mx, panel.bottom + my] : [panel.right + mx, my],
+				paddingBottomRight: [mx, my],
+				maxZoom: 16,
+				duration: 0.8
+			});
+		}
+
+		function listLevels(lat, lon, on) {
+			var ul = $("levels");
+			ul.innerHTML = "";
+			for (var i = 0; i < SIZE.length; i++) {
+				var code = tidy(encode(lat, lon, 2 * (i + 1)));
+				var li = document.createElement("li");
+				li.className = i === on ? "on" : "";
+				li.innerHTML = "<span>" + code + "</span><span>" + NAME[i] + "</span>";
+				li.addEventListener("click", (function (c) {
+					return function () { show(c, true); };
+				})(code));
+				ul.appendChild(li);
+			}
+		}
+
+		function setHash(code) {
+			try { history.replaceState(null, "", code ? "#" + code : location.pathname); } catch (e) {}
+		}
+
+		// Show a locator: outline it, list it at every precision, and
+		// optionally move the map to it.
+		function show(code, move) {
+			var sel = decode(code);
+			if (!sel) return false;
+			var c = picked || {
+				lat: (sel.bounds[0][0] + sel.bounds[1][0]) / 2,
+				lon: (sel.bounds[0][1] + sel.bounds[1][1]) / 2
+			};
+			// Only keep the tapped point if it is inside this square.
+			if (picked && encode(picked.lat, picked.lon, code.length).toUpperCase() !== sel.code.toUpperCase()) {
+				picked = null;
+				c = { lat: (sel.bounds[0][0] + sel.bounds[1][0]) / 2, lon: (sel.bounds[0][1] + sel.bounds[1][1]) / 2 };
+			}
+			outline(sel);
+			listLevels(c.lat, c.lon, sel.level);
+			if (!picked) {
+				// When typed, the finer levels are just the middle of the square.
+				var items = $("levels").children;
+				for (var i = sel.level + 1; i < items.length; i++) items[i].style.display = "none";
+			}
+			$("q").value = sel.code;
+			$("note").textContent = picked ? "" : NAME[sel.level].charAt(0).toUpperCase() + NAME[sel.level].slice(1) +
+				" " + size(sel.level);
+			$("where").textContent = picked ? latlon(picked.lat, picked.lon) : "";
+			setHash(sel.code);
+			if (move) fit(sel.bounds);
+			return true;
+		}
+
+		function size(level) {
+			// Rough size on the ground at the square's latitude is too fussy;
+			// say it in degrees and minutes, which is exact.
+			return ["20° × 10°", "2° × 1°", "5′ × 2.5′", "30″ × 15″"][level];
+		}
+
+		map.on("click", function (e) {
+			picked = { lat: e.latlng.lat, lon: wrap(e.latlng.lng) };
+			var lv = levelFor(map.getZoom(), 56);
+			// Tapping shows at least a square; fields alone are rarely what anyone wants.
+			lv = Math.max(lv, 1);
+			show(encode(picked.lat, picked.lon, 2 * (lv + 1)), false);
+			$("q").blur();
+		});
+
+		// --- Input --------------------------------------------------------
+
+		function fromText(text) {
+			var t = text.trim();
+			if (decode(t)) { picked = null; return show(t, true); }
+			// Also take "lat, lon" in decimal degrees.
+			var m = t.match(/^(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)$/);
+			if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180) {
+				picked = { lat: +m[1], lon: +m[2] };
+				return show(encode(picked.lat, picked.lon, 6), true);
+			}
+			return false;
+		}
+
+		$("q").addEventListener("input", function () {
+			var t = this.value.trim();
+			if (!t) {
+				pickLayer.clearLayers();
+				$("levels").innerHTML = "";
+				$("where").textContent = "";
+				$("note").textContent = "Type a grid, or tap the map.";
+				setHash("");
+				return;
+			}
+			// Follow along as they type, once there is a whole field or square.
+			if (/^[A-R]{2}([0-9]{2}([A-X]{2}([0-9]{2})?)?)?$/i.test(t)) { picked = null; show(t, true); }
+			else $("note").textContent = /^[A-R]{0,2}[0-9]{0,2}[A-X]{0,2}[0-9]{0,2}$/i.test(t) && t.length < 8
+				? "" : "Like FN, FN31, FN31pr or FN31pr12";
+		});
+
+		$("find").addEventListener("submit", function (e) {
+			e.preventDefault();
+			if (!fromText($("q").value)) $("note").textContent = "Like FN, FN31, FN31pr or FN31pr12";
+			$("q").blur();
+		});
+
+		$("me").addEventListener("click", function () {
+			if (!navigator.geolocation) { $("note").textContent = "This browser can't share its location."; return; }
+			var btn = this;
+			btn.classList.add("busy");
+			$("note").textContent = "Finding you…";
+			navigator.geolocation.getCurrentPosition(function (p) {
+				btn.classList.remove("busy");
+				picked = { lat: p.coords.latitude, lon: p.coords.longitude };
+				show(encode(picked.lat, picked.lon, 6), true);
+			}, function () {
+				btn.classList.remove("busy");
+				$("note").textContent = "Couldn't get your location.";
+			}, { enableHighAccuracy: true, timeout: 15000 });
+		});
+
+		window.addEventListener("hashchange", function () {
+			var h = decodeURIComponent(location.hash.slice(1));
+			if (h && decode(h) && h.toUpperCase() !== $("q").value.toUpperCase()) { picked = null; show(h, true); }
+		});
+
+		// --- Start --------------------------------------------------------
+
+		// Start on the whole world, never anyone's home.
+		map.setView([30, -20], window.innerWidth >= 1100 ? 3 : 2);
+		var start = decodeURIComponent(location.hash.slice(1));
+		if (start && decode(start)) { show(start, false); fit(decode(start).bounds); }
+		drawGrid();
+	})();
+	</script>
+</body>
+</html>
