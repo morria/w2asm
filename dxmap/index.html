@@ -1240,7 +1240,7 @@
 			if (ends.b) q.push("b=" + encodeURIComponent(ends.b.text));
 			var l = LAYERS.filter(function (x) { return x.on; }).map(function (x) { return x.key; }).join("");
 			if (l !== "gm") q.push("l=" + (l || "-"));
-			if (proj !== "m") q.push("p=" + proj);
+			if (proj !== "g") q.push("p=" + proj);
 			if (when.base !== null || when.shift) {
 				var d = new Date(now());
 				q.push("t=" + d.toISOString().slice(0, 11) + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "Z");
@@ -1290,7 +1290,7 @@
 		// Start on the whole world, never anyone's home.
 		map.setView([25, -30], window.innerWidth >= 1100 ? 2.5 : 1.75);
 		LAYERS.forEach(function (l) { setLayer(l.key, keys.indexOf(l.key) >= 0, true); });
-		setProj(PROJ.some(function (x) { return x.key === q.p; }) ? q.p : "m", false);
+		setProj(PROJ.some(function (x) { return x.key === q.p; }) ? q.p : "g", false);
 		$("a").value = q.a || ""; $("b").value = q.b || "";
 		Promise.all([q.a ? fromInput("a", false) : 0, q.b ? fromInput("b", false) : 0]).then(function () {
 			frame(); saveURL(); tick();
