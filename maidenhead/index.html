@@ -107,21 +107,72 @@
 		#levels li.on span:first-child { color: #ff7700; font-weight: bold; }
 		#levels li:hover span:first-child { text-decoration: underline; }
 
-		#where { color: #999; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
-		#where:empty { display: none; }
+		#where {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			color: #999;
+			margin: 6px 0 0;
+			font-variant-numeric: tabular-nums;
+		}
+		#where[hidden] { display: none; }
+		#ll { cursor: pointer; }
+		#ll:hover { text-decoration: underline; }
+
+		#copyll {
+			flex: none;
+			display: flex;
+			align-items: center;
+			gap: 4px;
+			font: inherit;
+			color: #999;
+			background: none;
+			border: 1px solid #ddd;
+			border-radius: 6px;
+			padding: 1px 8px 1px 6px;
+			cursor: pointer;
+		}
+		#copyll:hover { color: #ff7700; border-color: #ff7700; }
+
+		#toast {
+			position: fixed;
+			z-index: 1001;
+			left: 50%;
+			bottom: max(28px, calc(env(safe-area-inset-bottom) + 16px));
+			transform: translate(-50%, 8px);
+			padding: 8px 16px;
+			border-radius: 18px;
+			background: rgba(30, 30, 30, 0.9);
+			color: #fff;
+			letter-spacing: 0.04em;
+			white-space: nowrap;
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 0.2s, transform 0.2s;
+		}
+		#toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 		.label {
-			color: rgba(0, 0, 0, 0.55);
-			font-size: 11px;
-			line-height: 14px;
-			letter-spacing: 0.06em;
 			text-align: center;
 			white-space: nowrap;
 			pointer-events: none;
-			text-shadow: 0 0 3px #fff, 0 0 3px #fff;
 		}
 
-		.label.big { font-size: 13px; }
+		.label span {
+			display: inline-block;
+			padding: 2px 7px;
+			border-radius: 5px;
+			background: rgba(255, 255, 255, 0.88);
+			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+			color: #222;
+			font-size: 13px;
+			line-height: 18px;
+			font-weight: 500;
+			letter-spacing: 0.05em;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.label.big span { font-size: 15px; }
 
 		.leaflet-control-attribution { font-size: 10px; }
 
@@ -146,7 +197,10 @@
 			#q::placeholder { color: #555; }
 			#me:hover, #me.busy, #levels li.on span:first-child { color: #ff9933; }
 			.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85); }
-			.label { color: rgba(255, 255, 255, 0.6); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+			.label span { background: rgba(30, 30, 30, 0.88); color: #eee; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+			#copyll { border-color: #444; }
+			#copyll:hover { color: #ff9933; border-color: #ff9933; }
+			#toast { background: rgba(240, 240, 240, 0.92); color: #111; }
 			.leaflet-bar a, .leaflet-control-attribution { background: #2a2a2a !important; color: #ccc !important; }
 			.leaflet-control-attribution a { color: #ff9933 !important; }
 		}
@@ -170,8 +224,18 @@
 		</form>
 		<p id="note">Type a grid, or tap the map.</p>
 		<ul id="levels"></ul>
-		<p id="where"></p>
+		<p id="where" hidden>
+			<span id="ll" title="Tap to copy"></span>
+			<button id="copyll" type="button" title="Copy latitude and longitude">
+				<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+					<rect x="6.5" y="6.5" width="10" height="11" rx="2"/><path d="M13.5 6.5V4.5a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/>
+				</svg>
+				Copy
+			</button>
+		</p>
 	</div>
+
+	<div id="toast" role="status" aria-live="polite"></div>
 
 	<script src="/maidenhead/leaflet.js"></script>
 	<script>
@@ -251,6 +315,9 @@
 		var LINE = dark ? "#fff" : "#000";
 
 		var gridLayer = L.layerGroup().addTo(map);
+		// The selection sits above the grid labels.
+		map.createPane("pick").style.zIndex = 650;
+		var pickRenderer = L.svg({ pane: "pick" });
 		var pickLayer = L.layerGroup().addTo(map);
 		var renderer = L.canvas({ padding: 0.2 });
 
@@ -275,8 +342,8 @@
 				var y1 = Math.min(90, b.getNorth());
 				var style = {
 					renderer: renderer, interactive: false, color: LINE,
-					weight: k === lv ? 0.6 : 1.4,
-					opacity: k === lv ? 0.25 : 0.4
+					weight: k === lv ? 1 : 2,
+					opacity: k === lv ? 0.4 : 0.6
 				};
 				var lines = [];
 				for (var x = x0; x <= x1 + 1e-9; x += w) lines.push([[y0, x], [y1, x]]);
@@ -288,15 +355,15 @@
 				for (x = x0; x < x1; x += w) {
 					for (y = y0; y < y1; y += h) {
 						var code = tidy(encode(y + h / 2, x + w / 2, 2 * (k + 1)));
-						var text = cellPx >= 26 + code.length * 8 ? code : code.slice(-2);
+						var text = cellPx >= 34 + code.length * 10 ? code : code.slice(-2);
 						gridLayer.addLayer(L.marker([y + h / 2, x + w / 2], {
 							interactive: false,
 							keyboard: false,
 							icon: L.divIcon({
 								className: "label" + (text.length > 2 ? "" : " big"),
-								html: text,
-								iconSize: [90, 14],
-								iconAnchor: [45, 7]
+								html: "<span>" + text + "</span>",
+								iconSize: [140, 22],
+								iconAnchor: [70, 11]
 							})
 						}));
 					}
@@ -313,11 +380,11 @@
 		function outline(sel) {
 			pickLayer.clearLayers();
 			L.rectangle(sel.bounds, {
-				color: ACCENT, weight: 2.5, fillColor: ACCENT, fillOpacity: 0.12, interactive: false
+				color: ACCENT, weight: 2.5, fillColor: ACCENT, fillOpacity: 0.12, interactive: false, pane: "pick", renderer: pickRenderer
 			}).addTo(pickLayer);
 			if (picked) {
 				L.circleMarker([picked.lat, picked.lon], {
-					radius: 5, color: "#fff", weight: 2, fillColor: ACCENT, fillOpacity: 1, interactive: false
+					radius: 5, color: "#fff", weight: 2, fillColor: ACCENT, fillOpacity: 1, interactive: false, pane: "pick", renderer: pickRenderer
 				}).addTo(pickLayer);
 			}
 		}
@@ -343,8 +410,9 @@
 				var li = document.createElement("li");
 				li.className = i === on ? "on" : "";
 				li.innerHTML = "<span>" + code + "</span><span>" + NAME[i] + "</span>";
+				li.title = "Tap to copy";
 				li.addEventListener("click", (function (c) {
-					return function () { show(c, true); };
+					return function () { show(c, true); copy(c); };
 				})(code));
 				ul.appendChild(li);
 			}
@@ -388,7 +456,8 @@
 			$("q").value = sel.code;
 			$("note").textContent = picked ? "" : NAME[sel.level].charAt(0).toUpperCase() + NAME[sel.level].slice(1) +
 				" " + size(sel.level);
-			$("where").textContent = picked ? latlon(picked.lat, picked.lon) : "";
+			$("ll").textContent = picked ? latlon(picked.lat, picked.lon) : "";
+			$("where").hidden = !picked;
 			setHash(sel.code);
 			if (move) fit(sel.bounds);
 			return true;
@@ -428,7 +497,7 @@
 			if (!t) {
 				pickLayer.clearLayers();
 				$("levels").innerHTML = "";
-				$("where").textContent = "";
+				$("where").hidden = true;
 				$("note").textContent = "Type a grid, or tap the map.";
 				setHash("");
 				return;
@@ -444,6 +513,42 @@
 			if (!fromText($("q").value)) $("note").textContent = "Like FN, FN31, FN31pr or FN31pr12";
 			$("q").blur();
 		});
+
+		// --- Copy ---------------------------------------------------------
+
+		var toastTimer;
+		function toast(text) {
+			$("toast").textContent = text;
+			$("toast").classList.add("show");
+			clearTimeout(toastTimer);
+			toastTimer = setTimeout(function () { $("toast").classList.remove("show"); }, 1400);
+		}
+
+		function copy(text) {
+			function fallback() {
+				var t = document.createElement("textarea");
+				t.value = text;
+				t.setAttribute("readonly", "");
+				t.style.position = "fixed";
+				t.style.opacity = "0";
+				document.body.appendChild(t);
+				t.select();
+				var ok = false;
+				try { ok = document.execCommand("copy"); } catch (e) {}
+				document.body.removeChild(t);
+				toast(ok ? "Copied " + text : text);
+			}
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(text).then(function () { toast("Copied " + text); }, fallback);
+			} else fallback();
+		}
+
+		// Full precision, signed decimal degrees: pastes into anything.
+		function copyLatLon() {
+			if (picked) copy(picked.lat.toFixed(6) + ", " + picked.lon.toFixed(6));
+		}
+		$("ll").addEventListener("click", copyLatLon);
+		$("copyll").addEventListener("click", copyLatLon);
 
 		$("me").addEventListener("click", function () {
 			if (!navigator.geolocation) { $("note").textContent = "This browser can't share its location."; return; }
