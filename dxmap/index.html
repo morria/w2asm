@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>DX Map</title>
+	<meta name="description" content="Gray line, short and long path bearings and distances between grid squares, and DXCC, CQ zone, ITU zone and IARU region layers.">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<link rel="stylesheet" href="/dxmap/leaflet.css">
+	<style>
+		html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+
+		body {
+			color: #444;
+			font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+			font-size: 14px;
+			line-height: 20px;
+			text-rendering: optimizelegibility;
+		}
+
+		#map { position: fixed; inset: 0; background: #e8e8e8; }
+
+		a { color: #ff7700; text-decoration: none; }
+		a:hover { text-decoration: underline; }
+
+		#panel {
+			position: absolute;
+			z-index: 1000;
+			top: max(12px, env(safe-area-inset-top));
+			left: max(12px, env(safe-area-inset-left));
+			width: 300px;
+			max-height: calc(100% - 24px);
+			overflow-y: auto;
+			box-sizing: border-box;
+			padding: 16px 18px 12px;
+			background: rgba(255, 255, 255, 0.94);
+			-webkit-backdrop-filter: blur(8px);
+			backdrop-filter: blur(8px);
+			border-radius: 4px;
+			box-shadow: 0 1px 6px rgba(0, 0, 0, 0.15);
+		}
+
+		h1 {
+			margin: 0 0 10px;
+			font-size: 24px;
+			line-height: 28px;
+			font-weight: 100;
+			letter-spacing: 0.1em;
+			display: flex;
+			justify-content: space-between;
+			align-items: baseline;
+		}
+		h1 a { font-size: 12px; letter-spacing: 0.06em; font-weight: 400; }
+
+		.end { display: flex; align-items: center; gap: 8px; margin: 0; }
+		.end label {
+			flex: none;
+			width: 14px;
+			font-size: 11px;
+			font-weight: bold;
+			color: #fff;
+			text-align: center;
+			line-height: 14px;
+			border-radius: 50%;
+		}
+		#endA label { background: #ff7700; }
+		#endB label { background: #1f6feb; }
+		.end input {
+			flex: 1;
+			min-width: 0;
+			font: inherit;
+			font-size: 22px;
+			line-height: 32px;
+			font-weight: 100;
+			letter-spacing: 0.08em;
+			color: inherit;
+			background: none;
+			border: 0;
+			border-bottom: 1px solid #bbb;
+			border-radius: 0;
+			padding: 0;
+			outline: none;
+		}
+		.end input:focus { border-bottom-color: #ff7700; }
+		.end input::placeholder { color: #ccc; }
+		.end button {
+			flex: none; width: 28px; height: 28px; padding: 0; border: 0; background: none;
+			color: #999; cursor: pointer; font: inherit; font-size: 18px;
+		}
+		.end button:hover, .end button.busy { color: #ff7700; }
+		.end button svg { display: block; margin: auto; }
+
+		.about { color: #999; margin: 2px 0 8px 22px; font-size: 12px; line-height: 17px; }
+		.about:empty { display: none; }
+
+		#hint { color: #999; margin: 6px 0 0; }
+		#hint:empty { display: none; }
+
+		#path { margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+		#path[hidden] { display: none; }
+		#path table { border-collapse: collapse; width: 100%; }
+		#path td { padding: 2px 0; vertical-align: top; }
+		#path td:first-child { color: #999; width: 46px; }
+		#path b { font-weight: 500; }
+		#path .sub { color: #999; }
+
+		#swap {
+			font: inherit; font-size: 12px; color: #ff7700; background: none; border: 0; padding: 0; cursor: pointer;
+		}
+
+		details { margin: 10px 0 0; border-top: 1px solid #e4e4e4; padding-top: 8px; }
+		summary {
+			cursor: pointer;
+			letter-spacing: 0.1em;
+			font-size: 12px;
+			color: #999;
+			list-style: none;
+			display: flex;
+			justify-content: space-between;
+		}
+		summary::-webkit-details-marker { display: none; }
+		summary::after { content: "+"; }
+		details[open] summary::after { content: "−"; }
+		summary span { color: #444; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+
+		#layers { list-style: none; margin: 6px 0 0; padding: 0; }
+		#layers li { padding: 2px 0; }
+		#layers label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+		#layers input { margin: 0; accent-color: #ff7700; }
+		#layers i { flex: none; width: 16px; height: 3px; border-radius: 1px; }
+		#layers small { color: #999; margin-left: auto; }
+
+		#time { margin: 6px 0 0; }
+		#time input[type=range] { width: 100%; accent-color: #ff7700; margin: 4px 0; }
+		#time .row { display: flex; justify-content: space-between; align-items: center; color: #999; font-size: 12px; }
+		#time button { font: inherit; font-size: 12px; color: #ff7700; background: none; border: 0; padding: 0; cursor: pointer; }
+		#time button[disabled] { color: #999; cursor: default; }
+
+		#foot { margin: 10px 0 0; font-size: 11px; line-height: 15px; color: #aaa; }
+		#foot button { font: inherit; color: #ff7700; background: none; border: 0; padding: 0; cursor: pointer; }
+
+		#toast {
+			position: fixed; z-index: 1001; left: 50%;
+			bottom: max(28px, calc(env(safe-area-inset-bottom) + 16px));
+			transform: translate(-50%, 8px);
+			padding: 8px 16px; border-radius: 4px;
+			background: rgba(30, 30, 30, 0.9); color: #fff;
+			letter-spacing: 0.04em; white-space: nowrap;
+			opacity: 0; pointer-events: none;
+			transition: opacity 0.2s, transform 0.2s;
+		}
+		#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+		.label { text-align: center; white-space: nowrap; pointer-events: none; }
+		.label span {
+			font-size: 11px; line-height: 20px; font-weight: 500; letter-spacing: 0.08em;
+			text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 6px #fff;
+		}
+		.label.grid span { color: #000; opacity: 0.75; }
+		.label.dxcc span { color: #a3261b; font-size: 10px; }
+		.label.cq span { color: #1f5fcf; font-size: 15px; font-weight: 600; }
+		.label.itu span { color: #1e7d3a; font-size: 13px; font-weight: 600; }
+		.label.iaru span { color: #7a4fb5; font-size: 16px; font-weight: 300; letter-spacing: 0.15em; }
+
+		.sun { font-size: 22px; line-height: 22px; text-align: center; color: #f5a623; text-shadow: 0 0 6px #fff; pointer-events: none; }
+
+		.leaflet-popup-content { margin: 12px 14px; font: inherit; font-size: 13px; line-height: 19px; min-width: 190px; }
+		.pop b { font-weight: 500; letter-spacing: 0.06em; }
+		.pop .dim { color: #999; }
+		.pop .btns { display: flex; gap: 14px; margin-top: 6px; }
+		.pop button { font: inherit; color: #ff7700; background: none; border: 0; padding: 0; cursor: pointer; }
+		.pop button:hover { text-decoration: underline; }
+		.leaflet-control-attribution { font-size: 10px; }
+		.leaflet-tooltip { font: inherit; font-size: 12px; }
+
+		@media (max-width: 520px) {
+			#panel {
+				right: max(12px, env(safe-area-inset-right));
+				width: auto;
+				max-height: 58%;
+				padding: 12px 14px 10px;
+			}
+			h1 { margin-bottom: 4px; }
+			.end input { font-size: 20px; line-height: 28px; }
+		}
+
+		@media (prefers-color-scheme: dark) {
+			body { color: #ccc; }
+			a, #swap, #time button, #foot button, .pop button { color: #ff9933; }
+			#map { background: #262626; }
+			#panel { background: rgba(26, 26, 26, 0.92); box-shadow: 0 2px 14px rgba(0, 0, 0, 0.5); }
+			.end input { border-bottom-color: #555; }
+			.end input:focus { border-bottom-color: #ff9933; }
+			.end input::placeholder { color: #555; }
+			.end button:hover { color: #ff9933; }
+			details { border-top-color: #333; }
+			summary span { color: #ccc; }
+			.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85); }
+			.label span { text-shadow: 0 0 2px #000, 0 0 4px #000, 0 0 6px #000; }
+			.label.grid span { color: #fff; }
+			.label.dxcc span { color: #ff8a7a; }
+			.label.cq span { color: #79b8ff; }
+			.label.itu span { color: #7ee08f; }
+			.label.iaru span { color: #c9a5ff; }
+			.sun { text-shadow: 0 0 6px #000; }
+			#toast { background: rgba(240, 240, 240, 0.92); color: #111; }
+			.leaflet-bar a, .leaflet-control-attribution, .leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-tooltip {
+				background: #2a2a2a !important; color: #ccc !important; border-color: #2a2a2a !important;
+			}
+			.leaflet-control-attribution a { color: #ff9933 !important; }
+		}
+	</style>
+</head>
+<body>
+	<div id="map"></div>
+
+	<div id="panel">
+		<h1>DX MAP <a href="/maidenhead/">grid finder</a></h1>
+
+		<form class="end" id="endA" autocomplete="off">
+			<label for="a">A</label>
+			<input id="a" placeholder="FN31" maxlength="24" enterkeyhint="next" autocapitalize="characters"
+				autocorrect="off" spellcheck="false" aria-label="From: grid, lat/lon or DXCC prefix">
+			<button type="button" id="me" title="Use my location" aria-label="Use my location">
+				<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+					<circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/>
+					<path d="M10 1v3M10 16v3M1 10h3M16 10h3"/>
+				</svg>
+			</button>
+		</form>
+		<p class="about" id="aboutA"></p>
+		<form class="end" id="endB" autocomplete="off">
+			<label for="b">B</label>
+			<input id="b" placeholder="JO22" maxlength="24" enterkeyhint="go" autocapitalize="characters"
+				autocorrect="off" spellcheck="false" aria-label="To: grid, lat/lon or DXCC prefix">
+			<button type="button" id="clear" title="Clear both" aria-label="Clear both">&times;</button>
+		</form>
+		<p class="about" id="aboutB"></p>
+		<p id="hint">Type a grid (FN31), a DXCC prefix (JA) or lat, lon. Or tap the map.</p>
+
+		<div id="path" hidden>
+			<table>
+				<tr><td>Short</td><td><b id="sp"></b><br><span class="sub" id="spb"></span></td></tr>
+				<tr><td>Long</td><td><b id="lp"></b><br><span class="sub" id="lpb"></span></td></tr>
+			</table>
+			<button id="swap" type="button">swap A and B</button>
+		</div>
+
+		<details id="timebox">
+			<summary>TIME <span id="clock"></span></summary>
+			<div id="time">
+				<input id="slide" type="range" min="-48" max="48" step="1" value="0" aria-label="Shift time by quarter hours">
+				<div class="row"><span>−12 h</span><button id="now" type="button" disabled>now</button><span>+12 h</span></div>
+			</div>
+		</details>
+
+		<details id="layerbox" open>
+			<summary>LAYERS</summary>
+			<ul id="layers"></ul>
+		</details>
+
+		<p id="foot"><button id="share" type="button">copy link</button> &middot;
+			<a href="/dxmap/data/SOURCES.txt">data sources</a></p>
+	</div>
+
+	<div id="toast" role="status" aria-live="polite"></div>
+
+	<script src="/dxmap/leaflet.js"></script>
+	<script>
+	(function () {
+		"use strict";
+		var $ = function (id) { return document.getElementById(id); };
+		var D = Math.PI / 180, R = 6371.0088;
+		var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+		var A_COLOR = dark ? "#ff9933" : "#ff7700", B_COLOR = dark ? "#58a6ff" : "#1f6feb";
+
+		function esc(s) {
+			return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+		}
+		function wrap(lon) { return ((lon + 180) % 360 + 360) % 360 - 180; }
+		function pad(n) { return (n < 10 ? "0" : "") + n; }
+		function fmt(n) { return Math.round(n).toLocaleString("en-US"); }
+
+		// --- Maidenhead ----------------------------------------------------
+
+		var SIZE = [[20, 10], [2, 1], [1 / 12, 1 / 24], [1 / 120, 1 / 240]];
+
+		function encode(lat, lon, len) {
+			var x = wrap(lon) + 180, y = Math.min(Math.max(lat + 90, 0), 179.9999999), out = "";
+			for (var i = 0; i < len / 2; i++) {
+				var w = SIZE[i][0], h = SIZE[i][1], cx = Math.floor(x / w), cy = Math.floor(y / h);
+				x -= cx * w; y -= cy * h;
+				out += i % 2 ? "" + cx + cy : String.fromCharCode((i ? 97 : 65) + cx, (i ? 97 : 65) + cy);
+			}
+			return tidy(out);
+		}
+		function tidy(g) { return g.slice(0, 4).toUpperCase() + g.slice(4, 6).toLowerCase() + g.slice(6); }
+		function decodeGrid(text) {
+			var g = text.replace(/\s+/g, "");
+			if (!/^[A-R]{2}([0-9]{2}([A-X]{2}([0-9]{2})?)?)?$/i.test(g)) return null;
+			g = g.toUpperCase();
+			var west = -180, south = -90, n = g.length / 2;
+			for (var i = 0; i < n; i++) {
+				west += (i % 2 ? +g[2 * i] : g.charCodeAt(2 * i) - 65) * SIZE[i][0];
+				south += (i % 2 ? +g[2 * i + 1] : g.charCodeAt(2 * i + 1) - 65) * SIZE[i][1];
+			}
+			var s = SIZE[n - 1];
+			return { lat: south + s[1] / 2, lon: west + s[0] / 2, label: tidy(g) };
+		}
+
+		// --- Great circles -------------------------------------------------
+
+		function distance(a, b) { // radians
+			var dl = (b.lat - a.lat) * D, dn = (b.lon - a.lon) * D;
+			var h = Math.pow(Math.sin(dl / 2), 2) + Math.cos(a.lat * D) * Math.cos(b.lat * D) * Math.pow(Math.sin(dn / 2), 2);
+			return 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+		}
+		function bearing(a, b) { // degrees from north
+			var p1 = a.lat * D, p2 = b.lat * D, dn = (b.lon - a.lon) * D;
+			var y = Math.sin(dn) * Math.cos(p2), x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dn);
+			return (Math.atan2(y, x) / D + 360) % 360;
+		}
+		function dest(a, brg, d) { // d in radians
+			var p1 = a.lat * D, t = brg * D;
+			var p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(t));
+			var l2 = a.lon * D + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+			return { lat: p2 / D, lon: l2 / D };
+		}
+		// Points along a great circle from a, as [lat, lon] with longitudes
+		// kept continuous so the line crosses the date line cleanly.
+		function track(a, brg, d) {
+			var n = Math.max(8, Math.ceil(d / D)), pts = [], last = null;
+			for (var i = 0; i <= n; i++) {
+				var p = dest(a, brg, d * i / n), lon = p.lon;
+				if (last !== null) lon = last + wrap(lon - last);
+				pts.push([p.lat, lon]);
+				last = lon;
+			}
+			return pts;
+		}
+		var POINTS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+		function compass(b) { return POINTS[Math.round(b / 22.5) % 16]; }
+
+		// --- Sun -----------------------------------------------------------
+
+		// Where the sun is overhead at time t (ms), to well under 0.1°.
+		function subsolar(t) {
+			var n = t / 86400000 + 2440587.5 - 2451545.0;
+			var L = (280.460 + 0.9856474 * n) % 360, g = ((357.528 + 0.9856003 * n) % 360) * D;
+			var lam = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D;
+			var eps = (23.439 - 0.0000004 * n) * D;
+			var dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+			var ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+			var gmst = (280.46061837 + 360.98564736629 * n) % 360;
+			return { lat: dec / D, lon: wrap(ra / D - gmst) };
+		}
+		function altitude(p, t) {
+			var s = subsolar(t);
+			return 90 - distance(p, s) / D;
+		}
+		// Sunrise and sunset (sun's upper edge, with refraction) on the UTC day of t.
+		function riseSet(p, t) {
+			var d0 = Math.floor(t / 86400000) * 86400000, H = -0.833, step = 600000, out = { rise: null, set: null };
+			var prev = altitude(p, d0) - H;
+			for (var x = d0 + step; x <= d0 + 86400000; x += step) {
+				var cur = altitude(p, x) - H;
+				if ((prev < 0) !== (cur < 0)) {
+					var lo = x - step, hi = x;
+					for (var k = 0; k < 14; k++) {
+						var mid = (lo + hi) / 2;
+						if ((altitude(p, mid) - H < 0) === (prev < 0)) lo = mid; else hi = mid;
+					}
+					out[prev < 0 ? "rise" : "set"] = out[prev < 0 ? "rise" : "set"] || hi;
+				}
+				prev = cur;
+			}
+			if (!out.rise && !out.set) out.always = prev > 0 ? "up" : "down";
+			return out;
+		}
+		function hhmm(t) { var d = new Date(t); return pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "Z"; }
+
+		// Everywhere the sun is lower than h degrees: a cap around the
+		// antisolar point, as a polygon that Leaflet can fill.
+		function nightCap(s, h) {
+			var anti = { lat: -s.lat, lon: wrap(s.lon + 180) }, r = (90 + h) * D, pts = [], last = null;
+			for (var b = 0; b <= 360; b += 2) {
+				var p = dest(anti, b, r), lon = p.lon;
+				if (last !== null) lon = last + wrap(lon - last);
+				pts.push([p.lat, lon]); last = lon;
+			}
+			var span = pts[pts.length - 1][1] - pts[0][1];
+			if (Math.abs(span) > 180) {
+				// The cap holds a pole: close the ring over it.
+				var pole = 90 - anti.lat < (90 + h) ? 89.9 : -89.9;
+				pts.push([pole, pts[pts.length - 1][1]], [pole, pts[0][1]]);
+			}
+			return pts;
+		}
+		function copies(pts) { // the same shape on the neighboring world copies
+			var out = [];
+			for (var k = -2; k <= 2; k++) out.push(pts.map(function (p) { return [p[0], p[1] + 360 * k]; }));
+			return out;
+		}
+
+		// --- Map -----------------------------------------------------------
+
+		var map = L.map("map", {
+			zoomControl: false, worldCopyJump: true, zoomSnap: 0.25, minZoom: window.innerWidth <= 520 ? 1 : 1.5, maxZoom: 12,
+			// On a tall phone the whole world is shorter than the screen, and
+			// these bounds would pull a route out from under the panel.
+			maxBounds: window.innerWidth <= 520 ? null : [[-85, -1e5], [85, 1e5]], maxBoundsViscosity: 1
+		});
+		L.control.zoom({ position: "bottomright" }).addTo(map);
+		L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+			maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+		}).addTo(map);
+		map.attributionControl.setPrefix(false);
+
+		function pane(name, z, events) {
+			var p = map.createPane(name);
+			p.style.zIndex = z;
+			if (!events) p.style.pointerEvents = "none";
+			return p;
+		}
+		pane("fill", 350, true);  // DXCC and IARU areas
+		pane("zones", 380);       // zone lines
+		pane("night", 420);       // gray line
+		pane("grid", 430);        // Maidenhead
+		pane("labels", 450);
+		pane("route", 640);       // A to B
+		var canvas = L.canvas({ pane: "fill", padding: 0.3 });
+		var zoneCanvas = L.canvas({ pane: "zones", padding: 0.3 });
+
+		function label(latlng, text, cls) {
+			return L.marker(latlng, {
+				pane: "labels", interactive: false, keyboard: false,
+				icon: L.divIcon({ className: "label " + cls, html: "<span>" + esc(text) + "</span>", iconSize: [160, 20], iconAnchor: [80, 10] })
+			});
+		}
+
+		// --- Data ----------------------------------------------------------
+
+		var cache = {};
+		function load(name) {
+			if (!cache[name]) cache[name] = fetch("/dxmap/data/" + name + ".json").then(function (r) {
+				if (!r.ok) throw new Error(r.status);
+				return r.json();
+			});
+			return cache[name];
+		}
+
+		function inRing(ring, x, y) {
+			var inside = false;
+			for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+				var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+				if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+			}
+			return inside;
+		}
+		function inGeom(g, lon, lat) {
+			if (!g) return false;
+			var polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+			for (var i = 0; i < polys.length; i++) {
+				if (!inRing(polys[i][0], lon, lat)) continue;
+				var hole = false;
+				for (var k = 1; k < polys[i].length; k++) if (inRing(polys[i][k], lon, lat)) hole = true;
+				if (!hole) return true;
+			}
+			return false;
+		}
+		function find(fc, p) {
+			var lon = wrap(p.lon);
+			// Some zone outlines run past ±180°, so try the neighboring copies too.
+			for (var k = 0; k < 3; k++) {
+				var x = lon + [0, 360, -360][k];
+				for (var i = 0; i < fc.features.length; i++) if (inGeom(fc.features[i].geometry, x, p.lat)) return fc.features[i].properties;
+			}
+			return null;
+		}
+		// What is at a point: DXCC entity, zones and region, when loaded.
+		function identify(p) {
+			return Promise.all(["dxcc", "cq", "itu", "iaru"].map(function (n) {
+				return load(n).then(function (fc) { return find(fc, p); }, function () { return null; });
+			})).then(function (r) { return { dxcc: r[0], cq: r[1], itu: r[2], iaru: r[3] }; });
+		}
+
+		// --- Layers --------------------------------------------------------
+
+		var LAYERS = [
+			{ key: "g", name: "Gray line", color: "#333", on: true },
+			{ key: "m", name: "Maidenhead grid", color: dark ? "#ddd" : "#000", on: true },
+			{ key: "d", name: "DXCC entities", color: dark ? "#ff8a7a" : "#c0392b" },
+			{ key: "c", name: "CQ zones", color: dark ? "#79b8ff" : "#1f6feb" },
+			{ key: "i", name: "ITU zones", color: dark ? "#7ee08f" : "#2da44e" },
+			{ key: "r", name: "IARU regions", color: dark ? "#c9a5ff" : "#8250df" }
+		];
+		var byKey = {};
+		LAYERS.forEach(function (l) { byKey[l.key] = l; l.group = L.layerGroup(); l.labels = L.layerGroup(); });
+
+		var ATTR = {
+			d: 'DXCC: <a href="https://github.com/nmitools/dxcc-gis-layers">YU4NEP</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>, simplified)',
+			r: 'IARU: <a href="https://github.com/nmitools/dxcc-gis-layers">YU4NEP</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>, simplified)',
+			c: 'Zones: <a href="https://github.com/HB9HIL/hamradio-zones-geojson">HB9HIL</a> (MIT)',
+			i: 'Zones: <a href="https://github.com/HB9HIL/hamradio-zones-geojson">HB9HIL</a> (MIT)'
+		};
+
+		function setLayer(key, on, quiet) {
+			var l = byKey[key];
+			l.on = on;
+			$("lay-" + key).checked = on;
+			if (on) {
+				l.group.addTo(map); l.labels.addTo(map);
+				if (ATTR[key]) map.attributionControl.addAttribution(ATTR[key]);
+				if (l.build && !l.built) { l.built = true; l.build(); }
+				if (l.redraw) l.redraw();
+			} else {
+				map.removeLayer(l.group); map.removeLayer(l.labels);
+				if (ATTR[key]) map.attributionControl.removeAttribution(ATTR[key]);
+			}
+			if (!quiet) saveURL();
+		}
+
+		LAYERS.forEach(function (l) {
+			var li = document.createElement("li");
+			li.innerHTML = '<label><input type="checkbox" id="lay-' + l.key + '"><i style="background:' + l.color + '"></i>' +
+				esc(l.name) + '<small id="st-' + l.key + '"></small></label>';
+			$("layers").appendChild(li);
+			li.querySelector("input").addEventListener("change", function () { setLayer(l.key, this.checked); });
+		});
+
+		function status(key, text) { $("st-" + key).textContent = text; }
+
+		// Gray line
+		var when = { base: null, shift: 0 }; // base null = following the clock
+		function now() { return (when.base === null ? Date.now() : when.base) + when.shift * 900000; }
+		byKey.g.redraw = function () {
+			var g = byKey.g.group, t = now(), s = subsolar(t);
+			g.clearLayers();
+			// Stacked caps: sunset, then civil, nautical and astronomical dusk.
+			[-0.833, -6, -12, -18].forEach(function (h, i) {
+				g.addLayer(L.polygon(copies(nightCap(s, h)), {
+					pane: "night", interactive: false, stroke: i === 0, color: dark ? "#ffcc66" : "#b8860b",
+					weight: 1, opacity: 0.6, fillColor: "#000814", fillOpacity: dark ? 0.22 : 0.11
+				}));
+			});
+			for (var k = -2; k <= 2; k++) {
+				g.addLayer(L.marker([s.lat, s.lon + 360 * k], {
+					pane: "labels", interactive: false, keyboard: false,
+					icon: L.divIcon({ className: "sun", html: "&#9728;", iconSize: [24, 24], iconAnchor: [12, 12] })
+				}));
+			}
+		};
+
+		// Maidenhead grid
+		byKey.m.redraw = function () {
+			var g = byKey.m.group, lab = byKey.m.labels;
+			g.clearLayers(); lab.clearLayers();
+			var z = map.getZoom(), b = map.getBounds().pad(0.1), perDeg = 256 * Math.pow(2, z) / 360;
+			var col = dark ? "#fff" : "#000";
+			var levels = perDeg * 2 >= 30 ? 2 : 1;
+			var labelLevel = perDeg * 2 >= 70 ? 1 : 0;
+			for (var k = 0; k < levels; k++) {
+				var w = SIZE[k][0], h = SIZE[k][1];
+				var x0 = Math.floor((b.getWest() + 180) / w) * w - 180, x1 = b.getEast();
+				var y0 = Math.max(-90, Math.floor((b.getSouth() + 90) / h) * h - 90), y1 = Math.min(90, b.getNorth());
+				var lines = [];
+				for (var x = x0; x <= x1 + 1e-9; x += w) lines.push([[y0, x], [y1, x]]);
+				for (var y = y0; y <= y1 + 1e-9; y += h) lines.push([[y, x0], [y, x1]]);
+				g.addLayer(L.polyline(lines, {
+					pane: "grid", interactive: false, color: col,
+					weight: k === levels - 1 && levels > 1 ? 0.6 : 1.2, opacity: k === levels - 1 && levels > 1 ? 0.25 : 0.4
+				}));
+				if (k !== labelLevel) continue;
+				for (x = x0; x < x1; x += w) for (y = y0; y < y1; y += h) {
+					var code = encode(y + h / 2, x + w / 2, 2 * (k + 1));
+					lab.addLayer(label([y + h / 2, x + w / 2], k && w * perDeg < 60 ? code.slice(2) : code, "grid"));
+				}
+			}
+		};
+
+		// DXCC entities
+		function dxccStyle() { return { pane: "fill", renderer: canvas, color: byKey.d.color, weight: 0.8, opacity: 0.7, fillColor: byKey.d.color, fillOpacity: 0.03 }; }
+		byKey.d.build = function () {
+			status("d", "loading…");
+			load("dxcc").then(function (fc) {
+				status("d", "");
+				fc.features.forEach(function (f) {
+					var p = f.properties, tip = p.prefix + " · " + p.name;
+					if (f.geometry) {
+						var layer = L.geoJSON(f, { pane: "fill", renderer: canvas, style: dxccStyle });
+						layer.bindTooltip(esc(tip), { sticky: true, direction: "top", offset: [0, -8] });
+						layer.on("mouseover", function () { layer.setStyle({ fillOpacity: 0.18 }); });
+						layer.on("mouseout", function () { layer.setStyle({ fillOpacity: 0.03 }); });
+						layer.addTo(byKey.d.group);
+					} else {
+						for (var k = -1; k <= 1; k++) {
+							L.circleMarker([p.lab[1], p.lab[0] + 360 * k], { pane: "fill", renderer: canvas, radius: 4, color: byKey.d.color, weight: 1.5, fillOpacity: 0.3 })
+								.bindTooltip(esc(tip), { direction: "top" }).addTo(byKey.d.group);
+						}
+					}
+				});
+				byKey.d.redraw();
+			}, function () { status("d", "couldn't load"); byKey.d.built = false; });
+		};
+		byKey.d.redraw = function () {
+			var lab = byKey.d.labels;
+			lab.clearLayers();
+			load("dxcc").then(function (fc) {
+				if (!byKey.d.on) return;
+				var z = map.getZoom(), min = 300000 / Math.pow(4, z - 2), b = map.getBounds().pad(0.2);
+				fc.features.forEach(function (f) {
+					var p = f.properties;
+					if (!(p.a >= min || z >= 6)) return;
+					for (var k = -1; k <= 1; k++) {
+						var ll = L.latLng(p.lab[1], p.lab[0] + 360 * k);
+						if (b.contains(ll)) lab.addLayer(label(ll, p.prefix, "dxcc"));
+					}
+				});
+			});
+		};
+
+		// CQ and ITU zones: lines and big numbers.
+		function zones(key, file, numKey, locKey, cls) {
+			byKey[key].build = function () {
+				status(key, "loading…");
+				load(file).then(function (fc) {
+					status(key, "");
+					var style = { pane: "zones", renderer: zoneCanvas, interactive: false, color: byKey[key].color, weight: 1.6, opacity: 0.75, fill: false, dashArray: key === "i" ? "6 4" : null };
+					fc.features.forEach(function (f) {
+						var rings = f.geometry.coordinates.map(function (r) { return r.map(function (c) { return [c[1], c[0]]; }); });
+						for (var k = -1; k <= 1; k++) {
+							byKey[key].group.addLayer(L.polygon(rings.map(function (r) { return r.map(function (c) { return [c[0], c[1] + 360 * k]; }); }), style));
+							var loc = f.properties[locKey];
+							if (loc) byKey[key].labels.addLayer(label([loc[0], loc[1] + 360 * k], f.properties[numKey], cls));
+						}
+					});
+				}, function () { status(key, "couldn't load"); byKey[key].built = false; });
+			};
+		}
+		zones("c", "cq", "cq_zone_number", "cq_zone_name_loc", "cq");
+		zones("i", "itu", "itu_zone_number", "itu_zone_name_loc", "itu");
+
+		// IARU regions: a light tint on land.
+		var IARU_TINT = { 1: "#e8590c", 2: "#1971c2", 3: "#2f9e44" };
+		byKey.r.build = function () {
+			status("r", "loading…");
+			load("iaru").then(function (fc) {
+				status("r", "");
+				var spots = { 1: [50, 20], 2: [15, -85], 3: [-5, 125] };
+				for (var k = -1; k <= 1; k++) {
+					L.geoJSON(fc, {
+						pane: "fill", renderer: canvas, interactive: false,
+						coordsToLatLng: (function (k) { return function (c) { return L.latLng(c[1], c[0] + 360 * k); }; })(k),
+						style: function (f) { return { pane: "fill", renderer: canvas, interactive: false, stroke: false, fillColor: IARU_TINT[f.properties.iaru_reg], fillOpacity: 0.16 }; }
+					}).addTo(byKey.r.group);
+					for (var r in spots) byKey.r.labels.addLayer(label([spots[r][0], spots[r][1] + 360 * k], "REGION " + r, "iaru"));
+				}
+			}, function () { status("r", "couldn't load"); byKey.r.built = false; });
+		};
+
+		map.on("moveend zoomend", function () {
+			if (byKey.m.on) byKey.m.redraw();
+			if (byKey.d.on && byKey.d.built) byKey.d.redraw();
+		});
+
+		// --- A and B ---------------------------------------------------------
+
+		var ends = { a: null, b: null }; // { lat, lon, label, text }
+
+		function parse(text) {
+			var t = text.trim();
+			if (!t) return Promise.resolve(null);
+			var g = decodeGrid(t);
+			// Two letters could be a field (FN) or a prefix (JA, DL): a
+			// whole field is rarely what anyone means, so a prefix wins.
+			if (g && t.length > 2) { g.text = g.label; return Promise.resolve(g); }
+			var m = t.match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/);
+			if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180) {
+				var lat = +m[1], lon = +m[2];
+				return Promise.resolve({ lat: lat, lon: lon, label: encode(lat, lon, 6), text: lat.toFixed(4) + "," + lon.toFixed(4) });
+			}
+			// A DXCC entity by its main prefix, e.g. JA, VK9M, 4U1U.
+			if (/^[A-Z0-9\/]{1,6}$/i.test(t)) {
+				return load("dxcc").then(function (fc) {
+					var u = t.toUpperCase();
+					for (var i = 0; i < fc.features.length; i++) {
+						var p = fc.features[i].properties;
+						if (p.prefix.toUpperCase() === u) return { lat: p.lab[1], lon: p.lab[0], label: p.prefix, text: p.prefix, entity: p };
+					}
+					if (g) { g.text = g.label; return g; }
+					return null;
+				}, function () { if (g) g.text = g.label; return g; });
+			}
+			return Promise.resolve(null);
+		}
+
+		function describe(which) {
+			var e = ends[which], el = $("about" + which.toUpperCase());
+			if (!e) { el.textContent = ""; return; }
+			var rs = riseSet(e, now()), alt = altitude(e, now());
+			var sun = rs.always ? (rs.always === "up" ? "sun up all day" : "sun down all day")
+				: "rise " + (rs.rise ? hhmm(rs.rise) : "—") + " · set " + (rs.set ? hhmm(rs.set) : "—");
+			var state = alt > 6 ? "day" : alt > -6 ? "on the gray line" : alt > -18 ? "twilight" : "night";
+			var head = e.label === e.text ? "" : esc(e.label) + " · ";
+			el.innerHTML = head + '<span class="info"></span>' + esc(sun) + " · " + state;
+			identify(e).then(function (r) {
+				if (ends[which] !== e) return;
+				var bits = [];
+				if (r.dxcc) bits.push(esc(r.dxcc.prefix + " " + r.dxcc.name));
+				if (r.cq) bits.push("CQ " + r.cq.cq_zone_number);
+				if (r.itu) bits.push("ITU " + r.itu.itu_zone_number);
+				var info = el.querySelector(".info");
+				if (info && bits.length) info.innerHTML = bits.join(" · ") + "<br>";
+			});
+		}
+
+		var route = L.layerGroup().addTo(map);
+		function drawRoute() {
+			route.clearLayers();
+			["a", "b"].forEach(function (w) {
+				var e = ends[w];
+				if (!e) return;
+				for (var k = -1; k <= 1; k++) {
+					L.circleMarker([e.lat, e.lon + 360 * k], {
+						pane: "route", radius: 6, color: "#fff", weight: 2, fillColor: w === "a" ? A_COLOR : B_COLOR, fillOpacity: 1, interactive: false
+					}).addTo(route);
+				}
+			});
+			var a = ends.a, b = ends.b;
+			$("path").hidden = !(a && b);
+			$("hint").textContent = a || b ? (a && b ? "" : "Now set " + (a ? "B" : "A") + ", or tap the map.") :
+				"Type a grid (FN31), a DXCC prefix (JA) or lat, lon. Or tap the map.";
+			if (!(a && b)) return;
+			var d = distance(a, b), ab = bearing(a, b), ba = bearing(b, a), km = d * R, lkm = 2 * Math.PI * R - km;
+			$("sp").textContent = fmt(km) + " km · " + fmt(km / 1.609344) + " mi";
+			$("spb").textContent = "A→B " + Math.round(ab) + "° " + compass(ab) + " · B→A " + Math.round(ba) + "° " + compass(ba);
+			$("lp").textContent = fmt(lkm) + " km · " + fmt(lkm / 1.609344) + " mi";
+			$("lpb").textContent = "A→B " + Math.round((ab + 180) % 360) + "° " + compass((ab + 180) % 360) +
+				" · B→A " + Math.round((ba + 180) % 360) + "° " + compass((ba + 180) % 360);
+			if (d < 1e-6) return;
+			var sp = track(a, ab, d), lp = track(a, (ab + 180) % 360, 2 * Math.PI - d);
+			L.polyline(copies(lp), { pane: "route", color: A_COLOR, weight: 2, opacity: 0.6, dashArray: "2 6", interactive: false }).addTo(route);
+			L.polyline(copies(sp), { pane: "route", color: A_COLOR, weight: 3, opacity: 0.95, interactive: false }).addTo(route);
+			return sp;
+		}
+
+		function frame() {
+			var a = ends.a, b = ends.b;
+			if (!a && !b) return;
+			var pts;
+			if (a && b) {
+				pts = track(a, bearing(a, b), distance(a, b));
+				// Keep the route near the middle of the map.
+				var mid = pts[Math.floor(pts.length / 2)][1], shift = Math.round(mid / 360) * 360;
+				pts = pts.map(function (p) { return [p[0], p[1] - shift]; });
+			} else {
+				var e = a || b;
+				map.flyTo([e.lat, e.lon], Math.max(map.getZoom(), 5), { duration: 0.8 });
+				return;
+			}
+			var small = window.innerWidth <= 520, panel = $("panel").getBoundingClientRect();
+			map.flyToBounds(L.latLngBounds(pts), {
+				paddingTopLeft: small ? [30, panel.bottom + 20] : [panel.right + 40, 40],
+				paddingBottomRight: [40, 40], maxZoom: 8, duration: 0.8
+			});
+		}
+
+		function setEnd(which, e, move) {
+			ends[which] = e;
+			$(which).value = e ? e.text : "";
+			describe(which);
+			drawRoute();
+			saveURL();
+			if (move) frame();
+		}
+
+		function fromInput(which, move) {
+			var text = $(which).value;
+			return parse(text).then(function (e) {
+				if ($(which).value !== text) return false;
+				if (!e) {
+					if (text.trim()) $("hint").textContent = "Not a grid, lat, lon or DXCC prefix: " + text.trim();
+					return false;
+				}
+				ends[which] = e;
+				describe(which); drawRoute(); saveURL();
+				if (move) frame();
+				return true;
+			});
+		}
+
+		["a", "b"].forEach(function (w) {
+			var input = $(w);
+			input.addEventListener("input", function () {
+				var t = input.value.trim();
+				if (!t) { ends[w] = null; describe(w); drawRoute(); saveURL(); return; }
+				// Follow along once there is a whole grid square.
+				if (/^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2})?)?$/i.test(t)) fromInput(w, true);
+			});
+			$("end" + w.toUpperCase()).addEventListener("submit", function (ev) {
+				ev.preventDefault();
+				fromInput(w, true).then(function (ok) {
+					if (ok && w === "a" && !ends.b) $("b").focus(); else input.blur();
+				});
+			});
+		});
+
+		$("clear").addEventListener("click", function () {
+			ends.a = ends.b = null;
+			$("a").value = $("b").value = "";
+			describe("a"); describe("b"); drawRoute(); saveURL();
+		});
+		$("swap").addEventListener("click", function () {
+			var t = ends.a; ends.a = ends.b; ends.b = t;
+			$("a").value = ends.a ? ends.a.text : ""; $("b").value = ends.b ? ends.b.text : "";
+			describe("a"); describe("b"); drawRoute(); saveURL();
+		});
+
+		$("me").addEventListener("click", function () {
+			if (!navigator.geolocation) { $("hint").textContent = "This browser can't share its location."; return; }
+			var btn = this;
+			btn.classList.add("busy");
+			navigator.geolocation.getCurrentPosition(function (p) {
+				btn.classList.remove("busy");
+				// Only the 6-character square goes in the link, never the exact spot.
+				var g = decodeGrid(encode(p.coords.latitude, p.coords.longitude, 6));
+				g.text = g.label;
+				setEnd("a", g, true);
+			}, function () {
+				btn.classList.remove("busy");
+				$("hint").textContent = "Couldn't get your location.";
+			}, { timeout: 15000 });
+		});
+
+		// Tap the map: what is here, with buttons to make it A or B.
+		map.on("click", function (ev) {
+			var p = { lat: ev.latlng.lat, lon: wrap(ev.latlng.lng) };
+			var grid = encode(p.lat, p.lon, 6), t = now(), rs = riseSet(p, t), alt = altitude(p, t);
+			var sun = rs.always ? (rs.always === "up" ? "Sun up all day" : "Sun down all day")
+				: "Rise " + (rs.rise ? hhmm(rs.rise) : "—") + " · set " + (rs.set ? hhmm(rs.set) : "—");
+			var html = '<div class="pop"><b>' + grid + '</b> <span class="dim">' +
+				Math.abs(p.lat).toFixed(2) + "°" + (p.lat < 0 ? "S" : "N") + " " + Math.abs(p.lon).toFixed(2) + "°" + (p.lon < 0 ? "W" : "E") +
+				'</span><div class="where dim">…</div><div>' + sun + '</div><div class="dim">Sun ' + Math.round(alt) + "° " +
+				(alt >= 0 ? "up" : "down") + '</div><div class="btns"><button data-w="a">make this A</button><button data-w="b">make this B</button></div></div>';
+			var pop = L.popup({ maxWidth: 280 }).setLatLng(ev.latlng).setContent(html).openOn(map);
+			var el = pop.getElement();
+			el.querySelectorAll("button").forEach(function (btn) {
+				btn.addEventListener("click", function () {
+					var g = decodeGrid(grid);
+					g.text = g.label;
+					map.closePopup();
+					setEnd(btn.getAttribute("data-w"), g, false);
+				});
+			});
+			identify(p).then(function (r) {
+				var bits = [];
+				if (r.dxcc) bits.push(esc(r.dxcc.prefix + " · " + r.dxcc.name));
+				var z = [];
+				if (r.cq) z.push("CQ " + r.cq.cq_zone_number);
+				if (r.itu) z.push("ITU " + r.itu.itu_zone_number);
+				if (r.iaru) z.push("IARU " + r.iaru.iaru_reg);
+				if (z.length) bits.push(z.join(" · "));
+				if (ends.a && !ends.b) {
+					var d = distance(ends.a, p), b = bearing(ends.a, p);
+					bits.push("From A: " + fmt(d * R) + " km, " + Math.round(b) + "° " + compass(b));
+				}
+				var w = el.querySelector(".where");
+				// Not pop.update(): that would put back the first HTML.
+				if (w) w.innerHTML = bits.join("<br>") || "At sea";
+			});
+		});
+
+		// --- Time ------------------------------------------------------------
+
+		function tick() {
+			var t = now(), d = new Date(t);
+			$("clock").textContent = d.toUTCString().slice(0, 11) + " " + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + " UTC";
+			$("now").disabled = when.base === null && when.shift === 0;
+			if (byKey.g.on) byKey.g.redraw();
+			describe("a"); describe("b");
+		}
+		$("slide").addEventListener("input", function () { when.shift = +this.value; tick(); });
+		$("slide").addEventListener("change", saveURL);
+		$("now").addEventListener("click", function () {
+			when.base = null; when.shift = 0; $("slide").value = 0; tick(); saveURL();
+		});
+		setInterval(function () { if (when.base === null) tick(); }, 30000);
+
+		// --- URL -------------------------------------------------------------
+
+		// The address always says what is on screen, so it can be shared:
+		// /dxmap/?a=FN31&b=JO22&l=gmc&t=2026-12-12T1345Z
+		function saveURL() {
+			var q = [];
+			if (ends.a) q.push("a=" + encodeURIComponent(ends.a.text));
+			if (ends.b) q.push("b=" + encodeURIComponent(ends.b.text));
+			var l = LAYERS.filter(function (x) { return x.on; }).map(function (x) { return x.key; }).join("");
+			if (l !== "gm") q.push("l=" + (l || "-"));
+			if (when.base !== null || when.shift) {
+				var d = new Date(now());
+				q.push("t=" + d.toISOString().slice(0, 11) + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "Z");
+			}
+			try { history.replaceState(null, "", "/dxmap/" + (q.length ? "?" + q.join("&") : "")); } catch (e) {}
+		}
+
+		$("share").addEventListener("click", function () { saveURL(); copy(location.href); });
+
+		var toastTimer;
+		function toast(text) {
+			$("toast").textContent = text;
+			$("toast").classList.add("show");
+			clearTimeout(toastTimer);
+			toastTimer = setTimeout(function () { $("toast").classList.remove("show"); }, 1400);
+		}
+		function copy(text) {
+			function fallback() {
+				var t = document.createElement("textarea");
+				t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+				document.body.appendChild(t); t.select();
+				var ok = false;
+				try { ok = document.execCommand("copy"); } catch (e) {}
+				document.body.removeChild(t);
+				toast(ok ? "Link copied" : text);
+			}
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(text).then(function () { toast("Link copied"); }, fallback);
+			} else fallback();
+		}
+
+		// --- Start -----------------------------------------------------------
+
+		var q = {};
+		location.search.slice(1).split("&").forEach(function (kv) {
+			var i = kv.indexOf("=");
+			if (i > 0) try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, " ")); } catch (e) {}
+		});
+		var tm = (q.t || "").match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):?(\d\d)Z?$/i);
+		if (tm) {
+			when.base = Date.UTC(+tm[1], +tm[2] - 1, +tm[3], +tm[4], +tm[5]);
+			$("timebox").open = true;
+		}
+		var keys = q.l !== undefined ? q.l : "gm";
+		if (window.innerWidth <= 520) $("layerbox").open = false;
+
+		// Start on the whole world, never anyone's home.
+		map.setView([25, -30], window.innerWidth >= 1100 ? 2.5 : 1.75);
+		LAYERS.forEach(function (l) { setLayer(l.key, keys.indexOf(l.key) >= 0, true); });
+		$("a").value = q.a || ""; $("b").value = q.b || "";
+		Promise.all([q.a ? fromInput("a", false) : 0, q.b ? fromInput("b", false) : 0]).then(function () {
+			frame(); saveURL(); tick();
+		});
+		tick();
+	})();
+	</script>
+</body>
+</html>
