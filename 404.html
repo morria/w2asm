@@ -5,16 +5,19 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Not found &mdash; W2ASM</title>
 	<script>
-		// GitHub Pages has no rewrites, so /maidenhead/FN31pr lands here.
-		// Load the map page in place, keeping the address as it is.
-		if (/^\/maidenhead\/[^\/]+\/?$/i.test(location.pathname)) {
+		// GitHub Pages has no rewrites, so /maidenhead/FN31pr and /frequencies/14.074
+		// land here. Load the page in place, keeping the address as it is.
+		(function () {
+			var m = /^\/(maidenhead|frequencies)\/([^\/]+)\/?$/i.exec(location.pathname);
+			if (!m) return;
+			var page = "/" + m[1].toLowerCase() + "/";
 			document.documentElement.style.visibility = "hidden";
-			fetch("/maidenhead/").then(function (r) { return r.text(); }).then(function (html) {
+			fetch(page).then(function (r) { return r.text(); }).then(function (html) {
 				document.open();
 				document.write(html);
 				document.close();
-			}, function () { location.replace("/maidenhead/?" + location.pathname.split("/")[2]); });
-		}
+			}, function () { location.replace(page + "?" + m[2]); });
+		})();
 	</script>
 	<style>
 		body {
