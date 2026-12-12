@@ -18,6 +18,19 @@ ft8: {
 	links: [["WSJT-X", "https://wsjt.sourceforge.io/wsjtx.html"], ["PSKReporter map", "https://pskreporter.info/pskmap.html"], ["Digital modes, a visual guide", "/digital-modes/"]]
 },
 
+jtty: {
+	name: "JTTY",
+	what: "A new RTTY-style keyboard mode in WSJT-X (first in 3.2.0-rc1, September 2026). Signals are about 127 Hz wide and there are no fixed transmit periods: like RTTY, anyone can transmit at any time, but with WSJT-X's weak-signal decoding. Several conversations share one dial frequency at different audio offsets. The suggested frequencies are preliminary and may change.",
+	need: ["An SSB radio with USB audio and CAT control", "WSJT-X 3.2.0-rc1 or later", "Optional: N1MM Logger+ (it can start WSJT-X in JTTY mode)"],
+	steps: [
+		"Install a WSJT-X release that includes JTTY and choose Mode → JTTY.",
+		"Set the radio to USB or DATA-U on the dial frequency. 14.090 MHz is the main meeting place.",
+		"Watch the waterfall: there are no even/odd periods, so find a clear audio offset before you call CQ.",
+		"Check the frequency list again before operating; the developers expect it to change."
+	],
+	links: [["WSJT-X", "https://wsjt.sourceforge.io/wsjtx.html"], ["JTTY frequencies (DXZone)", "https://www.dxzone.com/jtty-frequencies/"]]
+},
+
 ft4: {
 	name: "FT4",
 	what: "FT8's faster cousin: 7.5-second periods and 90 Hz wide, built for contests. A contact takes about 30 seconds instead of a minute and a half. Slightly less sensitive than FT8.",

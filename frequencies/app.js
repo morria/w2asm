@@ -181,6 +181,11 @@
 	function segHref(s) { return ROOT + s.key; }
 	function useLabel(u) { return u.range ? showRange(u.lo, u.hi) : show(u.lo); }
 	function modeName(k) { return MODES[k] ? MODES[k].name : k; }
+	var USB_DATA = { ft8: 1, ft4: 1, js8: 1, wspr: 1, jtty: 1, psk: 1, freedv: 1, msk144: 1, q65: 1, winlink: 1, dsstv: 1 };
+	function signalSide(f) {
+		var data = USES.some(function (u) { return !u.range && Math.abs(u.lo - f) < EPS && USB_DATA[u.mode]; });
+		return data ? "USB" : sideband(f);
+	}
 	function sideband(f) {
 		if (f >= 5.3 && f <= 5.41) return "USB";
 		return f < 10 ? "LSB" : "USB";
@@ -254,6 +259,164 @@
 		});
 	}
 
+	// ---------- diagram ----------
+
+	var W = 600;
+	function fitWidth() {
+		var cs = getComputedStyle(main);
+		var w = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 8;
+		W = Math.round(Math.max(280, Math.min(600, w || 600)));
+	}
+
+	function segKind(s) {
+		if (/phone/i.test(s.modes) && /data/i.test(s.modes)) return "all";
+		if (/phone/i.test(s.modes)) return "phone";
+		if (/data/i.test(s.modes)) return "data";
+		return "cw";
+	}
+	function niceStep(span) {
+		var raw = span / 6, p = Math.pow(10, Math.floor(Math.log10(raw)));
+		var m = raw / p;
+		return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+	}
+	function tickLabel(f, step) {
+		if (f < 1) return trim(f * 1000, step * 1000 < 1 ? 1 : 0);
+		if (f >= 10000) return trim(f / 1000, step / 1000 < 0.01 ? 3 : 2);
+		var d = Math.max(0, Math.min(4, -Math.floor(Math.log10(step) + 1e-9)));
+		return f.toFixed(d);
+	}
+	function unitFor(lo) { return lo < 1 ? "kHz" : lo >= 10000 ? "GHz" : "MHz"; }
+	function title(s) { return "<title>" + esc(s) + "</title>"; }
+
+	// Lanes for ranges so overlapping ones stack.
+	function lanes(items, x) {
+		var ends = [];
+		return items.map(function (u) {
+			var a = x(u.lo), i = 0;
+			while (i < ends.length && ends[i] > a + 0.5) i++;
+			ends[i] = x(u.hi);
+			return i;
+		});
+	}
+
+	// opts: { hl: [lo, hi] highlight, mark: [lo, hi, label], uses: list, segs: list, mini: bool }
+	function diagram(lo, hi, opts) {
+		opts = opts || {};
+		var span = hi - lo;
+		function x(f) { return Math.max(0, Math.min(W, (f - lo) / span * W)); }
+		var segs = (opts.segs || SEGS).filter(function (s) { return s.hi > lo + EPS && s.lo < hi - EPS; });
+		var h = "", y = 0;
+
+		if (opts.mini) {
+			h += '<rect class="bg" x="0" y="0" width="' + W + '" height="10"/>';
+			segs.forEach(function (s) {
+				h += link(segHref(s), '<rect class="sg ' + segKind(s) + '" x="' + x(s.lo).toFixed(1) + '" y="0" width="' + Math.max(1, x(s.hi) - x(s.lo)).toFixed(1) + '" height="10">' + title(showRange(s.lo, s.hi) + " · " + s.modes) + "</rect>");
+			});
+			if (opts.hl) {
+				var a = x(opts.hl[0]), b2 = x(opts.hl[1]);
+				h += '<rect class="hl" x="' + (a - 1).toFixed(1) + '" y="-3" width="' + Math.max(3, b2 - a + 2).toFixed(1) + '" height="16"/>';
+			}
+			var ends = showRange(lo, hi).split("–");
+			h += '<text class="ax" x="0" y="24">' + ends[0] + '</text><text class="ax" x="' + W + '" y="24" text-anchor="end">' + ends[1] + "</text>";
+			return '<svg class="dia mini" viewBox="-4 -4 ' + (W + 8) + ' 34" role="img" aria-label="Where this sits in the band">' + h + "</svg>";
+		}
+
+		// Privilege segments
+		if (segs.length) {
+			h += '<rect class="bg" x="0" y="0" width="' + W + '" height="26"/>';
+			segs.forEach(function (s) {
+				var a = x(s.lo), w = Math.max(1, x(s.hi) - a);
+				var label = CLASSES.filter(function (c) { return s.cls.indexOf(c[0]) >= 0; }).map(function (c) { return c[0]; }).join(" ");
+				var kind = segKind(s);
+				var words = { data: "CW · data", phone: "Phone", all: "All modes", cw: s.modes }[kind];
+				var t = w > (label.length + words.length + 3) * 6.5 ? label + "  " + words : w > label.length * 7 + 6 ? label : "";
+				h += link(segHref(s), '<g><rect class="sg ' + kind + '" x="' + a.toFixed(1) + '" y="0" width="' + w.toFixed(1) + '" height="26">' + title(showRange(s.lo, s.hi) + " · " + s.modes) + "</rect>" +
+					(t ? '<text class="sgt" x="' + (a + 5).toFixed(1) + '" y="17">' + esc(t) + "</text>" : "") + "</g>");
+			});
+			y = 34;
+		}
+
+		// Band plan ranges
+		var uses = (opts.uses || USES).filter(function (u) { return u.hi > lo + EPS && u.lo < hi - EPS || (!u.range && u.lo >= lo - EPS && u.lo <= hi + EPS); });
+		var ranges = uses.filter(function (u) { return u.range; });
+		var spots = uses.filter(function (u) { return !u.range; });
+		var lane = lanes(ranges, x), nl = ranges.length ? Math.max.apply(null, lane) + 1 : 0;
+		ranges.forEach(function (u, i) {
+			var a = x(u.lo), w = Math.max(2, x(u.hi) - a), yy = y + lane[i] * 22;
+			var fits = w > u.name.length * 6.2 + 10;
+			h += link(useHref(u), '<g><rect class="rg" x="' + a.toFixed(1) + '" y="' + yy + '" width="' + w.toFixed(1) + '" height="18" rx="2">' + title(u.name + " · " + showRange(u.lo, u.hi)) + "</rect>" +
+				(fits ? '<text class="rgt" x="' + (a + 5).toFixed(1) + '" y="' + (yy + 13) + '">' + esc(u.name) + "</text>" : "") + "</g>");
+		});
+		y += nl * 22 + (nl ? 6 : 0);
+
+		// Spots: a tick, and a label where there's room (up to 4 rows)
+		if (spots.length) {
+			var rows = [[], [], [], [], []], top = y;
+			spots.sort(function (p, q) { return p.lo - q.lo; });
+			var placed = spots.map(function (u) {
+				var cx = x(u.lo), label = short(u.lo) + " " + u.name, w = label.length * 6.1;
+				var left = cx + w > W ? cx - w - 4 : cx + 4;
+				for (var r = 0; r < rows.length; r++) {
+					if (rows[r].every(function (iv) { return left > iv[1] + 6 || left + w < iv[0] - 6; })) {
+						rows[r].push([left, left + w]);
+						return { u: u, cx: cx, r: r, left: left, label: label };
+					}
+				}
+				return { u: u, cx: cx, r: -1 };
+			});
+			var used = rows.filter(function (r) { return r.length; }).length;
+			var bottom = top + Math.max(1, used) * 16 + 4;
+			var labels = "";
+			placed.forEach(function (p) {
+				var ly = p.r < 0 ? top + 8 : top + p.r * 16 + 11, dy = p.r < 0 ? top + 4 : ly - 4;
+				h += link(useHref(p.u), "<g>" + '<line class="sp" x1="' + p.cx.toFixed(1) + '" x2="' + p.cx.toFixed(1) + '" y1="0" y2="' + dy + '"/>' +
+					'<circle class="spd" cx="' + p.cx.toFixed(1) + '" cy="' + dy + '" r="2.5">' + title(show(p.u.lo) + " · " + p.u.name) + "</circle></g>");
+				if (p.r >= 0) labels += link(useHref(p.u), '<text class="spt" x="' + p.left.toFixed(1) + '" y="' + ly + '">' + esc(p.label) + "</text>");
+			});
+			h += labels;
+			y = bottom;
+		}
+
+		// Highlight / mark
+		var over = "";
+		if (opts.hl) {
+			var ha = x(opts.hl[0]), hb = x(opts.hl[1]);
+			over += '<rect class="hl" x="' + ha.toFixed(1) + '" y="-4" width="' + Math.max(2, hb - ha).toFixed(1) + '" height="' + (y + 4) + '"/>';
+		}
+		if (opts.mark) {
+			var ma = x(opts.mark[0]), mb = x(opts.mark[1]);
+			over += '<rect class="mk" x="' + ma.toFixed(1) + '" y="-4" width="' + Math.max(2, mb - ma).toFixed(1) + '" height="' + (y + 4) + '"/>' +
+				'<text class="mkt" x="' + ((ma + mb) / 2).toFixed(1) + '" y="' + (y + 12) + '" text-anchor="middle">' + esc(opts.mark[2] || "") + "</text>";
+			y += 14;
+		}
+
+		// Axis
+		var step = niceStep(span), axis = '<line class="axl" x1="0" x2="' + W + '" y1="' + (y + 2) + '" y2="' + (y + 2) + '"/>';
+		var first = Math.ceil((lo - EPS) / step) * step, lastX = -99;
+		for (var f = first; f <= hi + EPS; f += step) {
+			var tx = x(f);
+			axis += '<line class="axl" x1="' + tx.toFixed(1) + '" x2="' + tx.toFixed(1) + '" y1="' + (y + 2) + '" y2="' + (y + 6) + '"/>';
+			if (tx - lastX > 60 && tx < W - 50) {
+				axis += '<text class="ax" x="' + tx.toFixed(1) + '" y="' + (y + 18) + '" text-anchor="' + (tx < 20 ? "start" : "middle") + '">' + tickLabel(f, step) + "</text>";
+				lastX = tx;
+			}
+		}
+		axis += '<text class="ax" x="' + W + '" y="' + (y + 18) + '" text-anchor="end">' + unitFor(lo) + "</text>";
+		y += 24;
+
+		return '<svg class="dia" viewBox="-4 -6 ' + (W + 8) + " " + (y + 8) + '" role="img" aria-label="Diagram of ' + esc(showRange(lo, hi)) + '">' + over + h + axis + "</svg>";
+	}
+
+	// A diagram of [lo, hi] with a strip above showing where it sits in its band.
+	function rangeDiagrams(lo, hi, band, opts) {
+		opts = opts || {};
+		var out = "";
+		if (band && band.ham && (lo > band.lo + EPS || hi < band.hi - EPS)) out += diagram(band.lo, band.hi, { mini: true, hl: [lo, hi], segs: band.segs });
+		out += diagram(lo, hi, { segs: band && band.ham ? band.segs : [], uses: opts.uses || (band ? band.uses : null), mark: opts.mark, hl: opts.hl });
+		if (band && band.ham) out += '<p class="legend"><i class="lg data"></i>CW and data<i class="lg phone"></i>Phone and image<i class="lg all"></i>All modes<i class="lg cw"></i>CW only · E A G T = license classes allowed · dots are known frequencies</p>';
+		return '<div class="dias">' + out + "</div>";
+	}
+
 	// ---------- pages ----------
 
 	var main = document.getElementById("main");
@@ -295,7 +458,7 @@
 
 	function edgeWarning(f, b) {
 		if (f >= 30) return "";
-		var sb = sideband(f);
+		var sb = signalSide(f);
 		var lo = sb === "LSB" ? f - 0.003 : f, hi = sb === "LSB" ? f : f + 0.003;
 		var here = segAt(b, f);
 		if (!here) return "";
@@ -358,6 +521,7 @@
 		h += "<h2>" + esc(b.name) + "</h2>";
 		h += '<p class="sub">' + (b.ham ? showRange(b.lo, b.hi) : "Receive only") + "</p>";
 		h += "<p>" + esc(b.about) + "</p>";
+		if (b.ham) h += rangeDiagrams(b.lo, b.hi, b);
 		if (b.ham) {
 			h += "<h3>Who can transmit where</h3><table><tr><th>Segment</th><th>Licenses</th><th>Modes</th></tr>";
 			b.segs.forEach(function (s) {
@@ -378,6 +542,7 @@
 		var h = bandCrumb(b);
 		h += "<h2>" + showRange(s.lo, s.hi) + "</h2>";
 		h += '<p class="sub">' + esc(b.name) + " · " + esc(s.modes) + "</p>";
+		h += rangeDiagrams(s.lo, s.hi, b);
 		h += "<h3>Who can transmit here</h3>" + privTable((s.lo + s.hi) / 2, b);
 		if (b.rules) h += "<h3>Rules for the band</h3><ul>" + b.rules.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
 		h += "<h3>What's here</h3>" + (s.uses.length ? useList(s.uses) : '<p class="dim">Nothing specific in the band plan. Open for any mode the segment allows.</p>');
@@ -389,6 +554,7 @@
 		var h = bandCrumb(b);
 		h += "<h2>" + esc(u.name) + "</h2>";
 		h += '<p class="sub">' + showRange(u.lo, u.hi) + (b.ham ? "" : " · receive") + "</p>";
+		h += rangeDiagrams(u.lo, u.hi, b, b.ham ? null : { uses: USES.filter(function (v) { return !v.band.ham; }) });
 		if (u.note) h += "<p>" + esc(u.note) + "</p>";
 		var inside = b.uses.filter(function (v) { return v !== u && v.lo >= u.lo - EPS && v.hi <= u.hi + EPS; });
 		if (inside.length) h += "<h3>Inside this range</h3>" + useList(inside);
@@ -417,6 +583,14 @@
 		if (b) subs.push(esc(b.name));
 		spots.forEach(function (u) { subs.push(esc(u.name)); });
 		h += '<p class="sub">' + (subs.join(" · ") || "Not an amateur band") + "</p>";
+		if (b && f < 30) {
+			var sbx = signalSide(f), sa = sbx === "LSB" ? f - 0.003 : f, sz = sbx === "LSB" ? f : f + 0.003;
+			var wlo = Math.max(b.lo, f - 0.015), whi = Math.min(b.hi, f + 0.015);
+			h += rangeDiagrams(wlo, whi, b, { mark: [sa, sz, "3 kHz " + sbx + " signal"] });
+		} else if (b) {
+			var half = Math.max((b.hi - b.lo) / 40, 0.01);
+			h += rangeDiagrams(Math.max(b.lo, f - half), Math.min(b.hi, f + half), b, { mark: [f, f, show(f)] });
+		}
 
 		var seen = {};
 		spots.forEach(function (u) {
@@ -459,6 +633,7 @@
 		var b = hamBandNear(lo) || hamBandNear(hi);
 		var h = b ? bandCrumb(b) : crumb([link(ROOT, "All")]);
 		h += "<h2>" + showRange(lo, hi) + "</h2>";
+		h += rangeDiagrams(lo, hi, b, b ? null : { uses: USES });
 		var inside = USES.filter(function (v) { return v.lo >= lo - EPS && v.hi <= hi + EPS; });
 		h += "<h3>What's here</h3>" + (inside.length ? useList(inside, { band: true }) : '<p class="dim">Nothing listed in this range.</p>');
 		if (b) h += "<h3>Who can transmit at " + show(lo) + "</h3>" + privTable(lo, b);
@@ -469,8 +644,15 @@
 		return { title: "Not found", html: crumb([link(ROOT, "All")]) + "<h2>Not found</h2><p>Nothing matches “" + esc(text) + "”. Try a frequency such as 14.074 or 146.52, a band such as 20m, or an activity.</p>" };
 	}
 
+	var lastW = 0;
+	window.addEventListener("resize", function () {
+		clearTimeout(lastW.t);
+		lastW = { t: setTimeout(function () { var old = W; fitWidth(); if (W !== old) render(current()); }, 150) };
+	});
+
 	function render(r) {
 		var p;
+		fitWidth();
 		switch (r.kind) {
 			case "home": p = pageHome(); break;
 			case "band": p = pageBand(r.band); break;
