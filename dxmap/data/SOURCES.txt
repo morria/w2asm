@@ -31,3 +31,6 @@ made with `build.sh`. The changes are ours; the data is theirs.
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+The non-Mercator views are drawn with d3-geo and d3-array by Mike Bostock
+(https://d3js.org, ISC License; full notice at the top of /dxmap/d3-geo.js).

@@ -125,12 +125,27 @@
 		details[open] summary::after { content: "−"; }
 		summary span { color: #444; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
-		#layers { list-style: none; margin: 6px 0 0; padding: 0; }
-		#layers li { padding: 2px 0; }
-		#layers label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-		#layers input { margin: 0; accent-color: #ff7700; }
-		#layers i { flex: none; width: 16px; height: 3px; border-radius: 1px; }
-		#layers small { color: #999; margin-left: auto; }
+		.list { list-style: none; margin: 6px 0 0; padding: 0; }
+		.list li { padding: 2px 0; }
+		.list label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+		.list input { margin: 0; accent-color: #ff7700; }
+		.list i { flex: none; width: 16px; height: 3px; border-radius: 1px; }
+		.list small { color: #999; margin-left: auto; }
+		#projs { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; }
+		#projs button {
+			font: inherit; font-size: 12px; color: inherit; background: none; cursor: pointer;
+			border: 1px solid #ddd; border-radius: 3px; padding: 1px 7px;
+		}
+		#projs button:hover { border-color: #ff7700; }
+		#projs button.on { background: #ff7700; border-color: #ff7700; color: #fff; }
+		#projnote { margin: 4px 0 0; color: #999; font-size: 12px; line-height: 16px; }
+
+		#globe { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+		#globe:active { cursor: grabbing; }
+		#zoombox { position: fixed; z-index: 999; right: 10px; bottom: 30px; }
+		#zoombox[hidden], #info[hidden] { display: none; }
+		#info { position: fixed; z-index: 1001; max-width: 280px; padding: 1px; border-radius: 12px; }
+		#info .x { position: absolute; top: 4px; right: 8px; color: #999; font-size: 16px; text-decoration: none; }
 
 		#time { margin: 6px 0 0; }
 		#time input[type=range] { width: 100%; accent-color: #ff7700; margin: 4px 0; }
@@ -196,6 +211,8 @@
 			.end input::placeholder { color: #555; }
 			.end button:hover { color: #ff9933; }
 			details { border-top-color: #333; }
+			#projs button { border-color: #444; }
+			#projs button.on { background: #ff9933; border-color: #ff9933; color: #111; }
 			summary span { color: #ccc; }
 			.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85); }
 			.label span { text-shadow: 0 0 2px #000, 0 0 4px #000, 0 0 6px #000; }
@@ -215,6 +232,9 @@
 </head>
 <body>
 	<div id="map"></div>
+	<canvas id="globe" hidden></canvas>
+	<div id="zoombox" class="leaflet-bar" hidden><a href="#" id="zin" role="button" aria-label="Zoom in">+</a><a href="#" id="zout" role="button" aria-label="Zoom out">&minus;</a></div>
+	<div id="info" class="leaflet-popup-content-wrapper" hidden><a class="x" href="#" role="button" aria-label="Close">&times;</a><div class="body leaflet-popup-content"></div></div>
 
 	<div id="panel">
 		<h1>DX MAP <a href="/maidenhead/">grid finder</a></h1>
@@ -256,9 +276,15 @@
 			</div>
 		</details>
 
+		<details id="projbox" open>
+			<summary>VIEW</summary>
+			<div id="projs"></div>
+			<p id="projnote"></p>
+		</details>
+
 		<details id="layerbox" open>
 			<summary>LAYERS</summary>
-			<ul id="layers"></ul>
+			<ul id="layers" class="list"></ul>
 		</details>
 
 		<p id="foot"><button id="share" type="button">copy link</button> &middot;
@@ -268,6 +294,7 @@
 	<div id="toast" role="status" aria-live="polite"></div>
 
 	<script src="/dxmap/leaflet.js"></script>
+	<script src="/dxmap/d3-geo.js"></script>
 	<script>
 	(function () {
 		"use strict";
@@ -519,6 +546,7 @@
 				map.removeLayer(l.group); map.removeLayer(l.labels);
 				if (ATTR[key]) map.attributionControl.removeAttribution(ATTR[key]);
 			}
+			redrawGlobe();
 			if (!quiet) saveURL();
 		}
 
@@ -719,6 +747,7 @@
 		var route = L.layerGroup().addTo(map);
 		function drawRoute() {
 			route.clearLayers();
+			redrawGlobe();
 			["a", "b"].forEach(function (w) {
 				var e = ends[w];
 				if (!e) return;
@@ -747,6 +776,7 @@
 		}
 
 		function frame() {
+			if (proj !== "m") return frameGlobe();
 			var a = ends.a, b = ends.b;
 			if (!a && !b) return;
 			var pts;
@@ -835,23 +865,24 @@
 		});
 
 		// Tap the map: what is here, with buttons to make it A or B.
-		map.on("click", function (ev) {
-			var p = { lat: ev.latlng.lat, lon: wrap(ev.latlng.lng) };
+		// What is at a point, with buttons to make it A or B. Fills `el`.
+		function inspect(p, el, close) {
 			var grid = encode(p.lat, p.lon, 6), t = now(), rs = riseSet(p, t), alt = altitude(p, t);
 			var sun = rs.always ? (rs.always === "up" ? "Sun up all day" : "Sun down all day")
 				: "Rise " + (rs.rise ? hhmm(rs.rise) : "—") + " · set " + (rs.set ? hhmm(rs.set) : "—");
-			var html = '<div class="pop"><b>' + grid + '</b> <span class="dim">' +
+			el.innerHTML = '<div class="pop"><b>' + grid + '</b> <span class="dim">' +
 				Math.abs(p.lat).toFixed(2) + "°" + (p.lat < 0 ? "S" : "N") + " " + Math.abs(p.lon).toFixed(2) + "°" + (p.lon < 0 ? "W" : "E") +
 				'</span><div class="where dim">…</div><div>' + sun + '</div><div class="dim">Sun ' + Math.round(alt) + "° " +
-				(alt >= 0 ? "up" : "down") + '</div><div class="btns"><button data-w="a">make this A</button><button data-w="b">make this B</button></div></div>';
-			var pop = L.popup({ maxWidth: 280 }).setLatLng(ev.latlng).setContent(html).openOn(map);
-			var el = pop.getElement();
+				(alt >= 0 ? "up" : "down") + '</div><div class="btns"><button data-w="a">make this A</button><button data-w="b">make this B</button>' +
+				(proj === "az" ? '<button data-w="c">center here</button>' : "") + '</div></div>';
 			el.querySelectorAll("button").forEach(function (btn) {
 				btn.addEventListener("click", function () {
+					var w = btn.getAttribute("data-w");
+					close();
+					if (w === "c") { view.center = { lat: p.lat, lon: p.lon }; view.k = 1; view.ox = view.oy = 0; redrawGlobe(); return; }
 					var g = decodeGrid(grid);
 					g.text = g.label;
-					map.closePopup();
-					setEnd(btn.getAttribute("data-w"), g, false);
+					setEnd(w, g, false);
 				});
 			});
 			identify(p).then(function (r) {
@@ -862,15 +893,325 @@
 				if (r.itu) z.push("ITU " + r.itu.itu_zone_number);
 				if (r.iaru) z.push("IARU " + r.iaru.iaru_reg);
 				if (z.length) bits.push(z.join(" · "));
-				if (ends.a && !ends.b) {
-					var d = distance(ends.a, p), b = bearing(ends.a, p);
-					bits.push("From A: " + fmt(d * R) + " km, " + Math.round(b) + "° " + compass(b));
+				var from = ends.a && !ends.b ? ends.a : proj === "az" ? azCenter() : null;
+				if (from) {
+					var d = distance(from, p), b = bearing(from, p);
+					bits.push("From " + (from === ends.a ? "A" : "center") + ": " + fmt(d * R) + " km, " + Math.round(b) + "° " + compass(b));
 				}
 				var w = el.querySelector(".where");
-				// Not pop.update(): that would put back the first HTML.
 				if (w) w.innerHTML = bits.join("<br>") || "At sea";
 			});
+		}
+
+		map.on("click", function (ev) {
+			var div = document.createElement("div");
+			var pop = L.popup({ maxWidth: 280 }).setLatLng(ev.latlng).setContent(div).openOn(map);
+			inspect({ lat: ev.latlng.lat, lon: wrap(ev.latlng.lng) }, div, function () { map.closePopup(); });
 		});
+
+		// --- Other projections ------------------------------------------------
+		// Leaflet's tiles only come in Mercator, so the other views are drawn
+		// on a canvas with d3-geo from the same data.
+
+		var PROJ = [
+			{ key: "m", name: "Street map", note: "Mercator, with roads and towns" },
+			{ key: "az", name: "Azimuthal", note: "centered on A: true beam heading and distance" },
+			{ key: "g", name: "Globe", note: "drag to spin" },
+			{ key: "eq", name: "Flat world", note: "gray-line clock style" },
+			{ key: "ee", name: "Equal area", note: "true sizes (Equal Earth)" }
+		];
+		var proj = "m";
+		var view = { k: 1, ox: 0, oy: 0, rot: [30, -30], center: null };
+		var cv = $("globe"), ctx = cv.getContext("2d");
+		var C = dark ? {
+			sea: "#1b2228", land: "#4a4d52", edge: "#6a6e75", night: "rgba(0,0,0,0.2)", text: "#ccc", halo: "#000",
+			grid: "rgba(255,255,255,0.28)", fine: "rgba(255,255,255,0.12)", ring: "rgba(255,153,51,0.55)"
+		} : {
+			sea: "#dde7ef", land: "#f6f3ec", edge: "#b9b2a4", night: "rgba(0,8,20,0.13)", text: "#333", halo: "#fff",
+			grid: "rgba(0,0,0,0.35)", fine: "rgba(0,0,0,0.12)", ring: "rgba(255,119,0,0.6)"
+		};
+		var data = {};
+		// d3 wants outer rings clockwise; flip any polygon that came out
+		// covering most of the globe.
+		function fixWinding(fc) {
+			fc.features.forEach(function (f) {
+				if (f.geometry && d3.geoArea(f) > 2 * Math.PI) {
+					var g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+					polys.forEach(function (rings) { rings.forEach(function (r) { r.reverse(); }); });
+				}
+			});
+			return fc;
+		}
+		function need(name) {
+			if (data[name] || data[name] === null) return data[name];
+			data[name] = null;
+			load(name).then(function (fc) { data[name] = fixWinding(JSON.parse(JSON.stringify(fc))); redrawGlobe(); });
+			return null;
+		}
+
+		PROJ.forEach(function (pr) {
+			var btn = document.createElement("button");
+			btn.type = "button"; btn.id = "pr-" + pr.key; btn.textContent = pr.name; btn.title = pr.note;
+			$("projs").appendChild(btn);
+			btn.addEventListener("click", function () { setProj(pr.key, true); saveURL(); });
+		});
+
+		function azCenter() { return view.center || ends.a || { lat: 25, lon: -30 }; }
+
+		function setProj(key, move) {
+			proj = key;
+			PROJ.forEach(function (x) { $("pr-" + x.key).classList.toggle("on", x.key === key); });
+			$("projnote").textContent = PROJ.filter(function (x) { return x.key === key; })[0].note;
+			var flat = key === "m";
+			$("map").style.display = flat ? "" : "none";
+			cv.hidden = flat;
+			$("zoombox").hidden = flat;
+			hideInfo();
+			if (flat) { map.invalidateSize(); if (move) frame(); return; }
+			view.k = 1; view.ox = view.oy = 0; view.center = null;
+			if (move) frameGlobe(); else redrawGlobe();
+		}
+
+		function frameGlobe() {
+			var a = ends.a, b = ends.b;
+			view.k = 1; view.ox = view.oy = 0;
+			if (proj === "az") view.center = null;
+			else if (a || b) {
+				var mid = a && b ? d3.geoInterpolate([a.lon, a.lat], [b.lon, b.lat])(0.5) : [(a || b).lon, (a || b).lat];
+				view.rot = [-mid[0], proj === "g" ? -mid[1] : 0];
+			}
+			redrawGlobe();
+		}
+
+		// The area beside (or under) the panel, where the map should sit.
+		function area() {
+			var w = window.innerWidth, h = window.innerHeight, small = w <= 520, r = $("panel").getBoundingClientRect();
+			return small ? [[10, Math.min(r.bottom + 10, h * 0.5)], [w - 10, h - 10]] : [[r.right + 16, 16], [w - 60, h - 16]];
+		}
+
+		function projection() {
+			var p;
+			if (proj === "az") {
+				var c = azCenter();
+				p = d3.geoAzimuthalEquidistant().rotate([-c.lon, -c.lat]).clipAngle(179.9);
+			} else if (proj === "g") p = d3.geoOrthographic().rotate(view.rot).clipAngle(90);
+			else if (proj === "eq") p = d3.geoEquirectangular().rotate([view.rot[0], 0]);
+			else p = d3.geoEqualEarth().rotate([view.rot[0], 0]);
+			p.precision(0.4).fitExtent(area(), { type: "Sphere" });
+			var t = p.translate();
+			p.scale(p.scale() * view.k).translate([t[0] + view.ox, t[1] + view.oy]);
+			return p;
+		}
+
+		function sizeCanvas() {
+			var r = window.devicePixelRatio || 1;
+			cv.width = Math.round(window.innerWidth * r);
+			cv.height = Math.round(window.innerHeight * r);
+			ctx.setTransform(r, 0, 0, r, 0, 0);
+		}
+
+		var pending = false;
+		function redrawGlobe() {
+			if (proj === "m" || pending) return;
+			pending = true;
+			requestAnimationFrame(function () { pending = false; drawGlobe(); });
+		}
+
+		function drawGlobe() {
+			var w = window.innerWidth, h = window.innerHeight, p = projection(), path = d3.geoPath(p, ctx);
+			var k = view.k, center = p.invert([p.translate()[0] - view.ox, p.translate()[1] - view.oy]);
+			ctx.clearRect(0, 0, w, h);
+			function draw(obj, fill, stroke, width, dash) {
+				ctx.beginPath(); path(obj);
+				if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+				if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width || 1; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); }
+			}
+			draw({ type: "Sphere" }, C.sea);
+
+			var dx = need("dxcc");
+			var ia = byKey.r.on && need("iaru");
+			var land = dx && { type: "GeometryCollection", geometries: dx.features.map(function (f) { return f.geometry; }).filter(Boolean) };
+			if (land) draw(land, C.land);
+			if (ia) ia.features.forEach(function (f) { draw(f, IARU_TINT[f.properties.iaru_reg] + "40"); });
+			if (land) draw(land, null, byKey.d.on ? byKey.d.color : C.edge, byKey.d.on ? 0.7 : 0.5);
+
+			if (byKey.g.on) {
+				var s = subsolar(now()), anti = [wrap(s.lon + 180), -s.lat];
+				[-0.833, -6, -12, -18].forEach(function (hh) {
+					draw(d3.geoCircle().center(anti).radius(90 + hh).precision(1)(), C.night);
+				});
+				draw(d3.geoCircle().center(anti).radius(90 - 0.833).precision(1)(), null, dark ? "rgba(255,204,102,0.6)" : "rgba(184,134,11,0.7)", 1);
+			}
+
+			if (byKey.m.on) {
+				if (k >= 3) draw(d3.geoGraticule().step([2, 1]).extentMajor([[-180, -90], [180, 90.01]])(), null, C.fine, 0.5);
+				draw(d3.geoGraticule().step([20, 10]).extentMajor([[-180, -90], [180, 90.01]])(), null, C.grid, 0.8);
+			}
+			var cq = byKey.c.on && need("cq"), itu = byKey.i.on && need("itu");
+			if (cq) draw(cq, null, byKey.c.color, 1.3);
+			if (itu) draw(itu, null, byKey.i.color, 1.3, [6, 4]);
+
+			// Range rings and bearings from the center.
+			if (proj === "az") {
+				var c = azCenter();
+				for (var km = 5000; km < 20000; km += 5000) {
+					draw(d3.geoCircle().center([c.lon, c.lat]).radius(km / R / D).precision(1)(), null, C.ring, 0.8, [3, 4]);
+				}
+				for (var b = 0; b < 360; b += 30) {
+					var far = dest(c, b, 0.995 * Math.PI);
+					draw({ type: "LineString", coordinates: [[c.lon, c.lat], [far.lon, far.lat]] }, null, C.ring, 0.5, [1, 5]);
+				}
+			}
+
+			// Points and labels go on top, only where they face us.
+			var rot = p.rotate(), front = [-rot[0], -rot[1]];
+			function at(lon, lat) {
+				if (proj === "g" && d3.geoDistance([lon, lat], front) > Math.PI / 2 - 0.02) return null;
+				var xy = p([lon, lat]);
+				return xy && xy[0] > -50 && xy[0] < w + 50 && xy[1] > -50 && xy[1] < h + 50 ? xy : null;
+			}
+			ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+			function text(str, xy, font, color) {
+				ctx.font = font;
+				ctx.lineWidth = 3; ctx.strokeStyle = C.halo; ctx.strokeText(str, xy[0], xy[1]);
+				ctx.fillStyle = color; ctx.fillText(str, xy[0], xy[1]);
+			}
+			var F = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+			if (byKey.m.on) {
+				for (var x = -170; x < 180; x += 20) for (var y = -85; y < 90; y += 10) {
+					var xy = at(x, y), l = p([x - 9, y]), r = p([x + 9, y]);
+					// Skip where the fields squeeze together, near the poles.
+					if (xy && l && r && Math.hypot(l[0] - r[0], l[1] - r[1]) > 26) text(encode(y, x, 2), xy, "500 10px " + F, C.grid);
+				}
+			}
+			if (dx && byKey.d.on) {
+				var min = 600000 / Math.pow(4, Math.log2(k * (proj === "eq" || proj === "ee" ? 1 : 1.5)));
+				dx.features.forEach(function (f) {
+					var q = f.properties;
+					if (!(q.a >= min || k >= 8)) return;
+					var xy = at(q.lab[0], q.lab[1]);
+					if (xy) text(q.prefix, xy, "500 10px " + F, byKey.d.color);
+				});
+			}
+			[[cq, "cq_zone_number", "cq_zone_name_loc", "600 14px ", byKey.c.color], [itu, "itu_zone_number", "itu_zone_name_loc", "600 12px ", byKey.i.color]].forEach(function (z) {
+				if (z[0]) z[0].features.forEach(function (f) {
+					var loc = f.properties[z[2]], xy = loc && at(loc[1], loc[0]);
+					if (xy) text(String(f.properties[z[1]]), xy, z[3] + F, z[4]);
+				});
+			});
+			if (proj === "az") {
+				var cc = azCenter();
+				for (km = 5000; km < 20000; km += 5000) {
+					var ring = dest(cc, 0, km / R), xyr = at(ring.lon, ring.lat);
+					if (xyr) text(fmt(km) + " km", xyr, "11px " + F, C.ring);
+				}
+				for (b = 0; b < 360; b += 30) {
+					var e = dest(cc, b, 0.94 * Math.PI), xyb = at(e.lon, e.lat);
+					if (xyb) text(b + "°", xyb, "600 11px " + F, C.ring);
+				}
+			}
+			if (byKey.g.on) {
+				var sp = subsolar(now()), xys = at(sp.lon, sp.lat);
+				if (xys) text("☀", xys, "22px " + F, "#f5a623");
+			}
+			// Route
+			var a = ends.a, bb = ends.b;
+			if (a && bb && distance(a, bb) > 1e-6) {
+				var brg = bearing(a, bb), d = distance(a, bb);
+				var lp = track(a, (brg + 180) % 360, 2 * Math.PI - d).map(function (q) { return [q[1], q[0]]; });
+				draw({ type: "LineString", coordinates: lp }, null, A_COLOR, 2, [2, 6]);
+				draw({ type: "LineString", coordinates: [[a.lon, a.lat], [bb.lon, bb.lat]] }, null, A_COLOR, 3);
+			}
+
+			[["a", A_COLOR], ["b", B_COLOR]].forEach(function (m) {
+				var e = ends[m[0]], xy = e && at(e.lon, e.lat);
+				if (!xy) return;
+				ctx.beginPath(); ctx.arc(xy[0], xy[1], 6, 0, 2 * Math.PI);
+				ctx.fillStyle = m[1]; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+			});
+		}
+
+		// Drag to pan or spin, wheel or pinch to zoom, tap to inspect.
+		var ptrs = {}, gesture = null;
+		function zoomBy(f, cx, cy) {
+			var nk = Math.min(40, Math.max(1, view.k * f));
+			f = nk / view.k;
+			if (proj !== "g") {
+				// Keep the point under the cursor still.
+				var p = projection(), t = p.translate();
+				view.ox = cx - (cx - t[0]) * f - (t[0] - view.ox);
+				view.oy = cy - (cy - t[1]) * f - (t[1] - view.oy);
+			}
+			view.k = nk;
+			if (nk === 1) { view.ox = view.oy = 0; }
+			redrawGlobe();
+		}
+		cv.addEventListener("wheel", function (e) {
+			e.preventDefault();
+			zoomBy(Math.pow(2, -e.deltaY / (e.deltaMode ? 3 : 300)), e.clientX, e.clientY);
+		}, { passive: false });
+		cv.addEventListener("pointerdown", function (e) {
+			cv.setPointerCapture(e.pointerId);
+			ptrs[e.pointerId] = [e.clientX, e.clientY];
+			var ids = Object.keys(ptrs);
+			gesture = { moved: 0, x: e.clientX, y: e.clientY, pinch: ids.length === 2 ? dist2() : 0, k: view.k };
+		});
+		function dist2() {
+			var v = Object.keys(ptrs).map(function (i) { return ptrs[i]; });
+			return v.length < 2 ? 0 : Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1]);
+		}
+		cv.addEventListener("pointermove", function (e) {
+			if (!ptrs[e.pointerId] || !gesture) return;
+			var last = ptrs[e.pointerId], dx = e.clientX - last[0], dy = e.clientY - last[1];
+			ptrs[e.pointerId] = [e.clientX, e.clientY];
+			gesture.moved += Math.abs(dx) + Math.abs(dy);
+			if (gesture.pinch) {
+				var v = Object.keys(ptrs).map(function (i) { return ptrs[i]; });
+				zoomBy(gesture.k * dist2() / gesture.pinch / view.k, (v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2);
+				return;
+			}
+			var sc = projection().scale();
+			if (proj === "g") {
+				view.rot = [view.rot[0] + dx / sc / D, Math.max(-90, Math.min(90, view.rot[1] - dy / sc / D))];
+			} else if (proj === "az") {
+				view.ox += dx; view.oy += dy;
+			} else {
+				view.rot = [view.rot[0] + dx / sc / D, 0];
+				view.oy += dy;
+			}
+			hideInfo();
+			redrawGlobe();
+		});
+		function up(e) {
+			var g = gesture;
+			delete ptrs[e.pointerId];
+			if (Object.keys(ptrs).length === 0) gesture = null;
+			if (g && !g.pinch && g.moved < 6 && e.type === "pointerup") {
+				var p = projection(), ll = p.invert([e.clientX, e.clientY]);
+				var rot = p.rotate();
+				if (!ll || isNaN(ll[0]) || (proj === "g" && d3.geoDistance(ll, [-rot[0], -rot[1]]) > Math.PI / 2)) return hideInfo();
+				var back = p(ll);
+				if (!back || Math.hypot(back[0] - e.clientX, back[1] - e.clientY) > 2) return hideInfo();
+				showInfo({ lat: ll[1], lon: wrap(ll[0]) }, e.clientX, e.clientY);
+			}
+		}
+		cv.addEventListener("pointerup", up);
+		cv.addEventListener("pointercancel", up);
+
+		function showInfo(p, x, y) {
+			var box = $("info");
+			box.hidden = false;
+			inspect(p, box.querySelector(".body"), hideInfo);
+			var w = box.offsetWidth, h = box.offsetHeight;
+			box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x - w / 2)) + "px";
+			box.style.top = (y - h - 14 < 8 ? y + 14 : y - h - 14) + "px";
+		}
+		function hideInfo() { $("info").hidden = true; }
+		$("info").querySelector(".x").addEventListener("click", function (e) { e.preventDefault(); hideInfo(); });
+		$("zin").addEventListener("click", function (e) { e.preventDefault(); zoomBy(2, window.innerWidth / 2, window.innerHeight / 2); });
+		$("zout").addEventListener("click", function (e) { e.preventDefault(); zoomBy(0.5, window.innerWidth / 2, window.innerHeight / 2); });
+		window.addEventListener("resize", function () { sizeCanvas(); redrawGlobe(); });
+		sizeCanvas();
 
 		// --- Time ------------------------------------------------------------
 
@@ -879,6 +1220,7 @@
 			$("clock").textContent = d.toUTCString().slice(0, 11) + " " + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + " UTC";
 			$("now").disabled = when.base === null && when.shift === 0;
 			if (byKey.g.on) byKey.g.redraw();
+			redrawGlobe();
 			describe("a"); describe("b");
 		}
 		$("slide").addEventListener("input", function () { when.shift = +this.value; tick(); });
@@ -898,6 +1240,7 @@
 			if (ends.b) q.push("b=" + encodeURIComponent(ends.b.text));
 			var l = LAYERS.filter(function (x) { return x.on; }).map(function (x) { return x.key; }).join("");
 			if (l !== "gm") q.push("l=" + (l || "-"));
+			if (proj !== "m") q.push("p=" + proj);
 			if (when.base !== null || when.shift) {
 				var d = new Date(now());
 				q.push("t=" + d.toISOString().slice(0, 11) + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "Z");
@@ -942,11 +1285,12 @@
 			$("timebox").open = true;
 		}
 		var keys = q.l !== undefined ? q.l : "gm";
-		if (window.innerWidth <= 520) $("layerbox").open = false;
+		if (window.innerWidth <= 520) $("layerbox").open = $("projbox").open = false;
 
 		// Start on the whole world, never anyone's home.
 		map.setView([25, -30], window.innerWidth >= 1100 ? 2.5 : 1.75);
 		LAYERS.forEach(function (l) { setLayer(l.key, keys.indexOf(l.key) >= 0, true); });
+		setProj(PROJ.some(function (x) { return x.key === q.p; }) ? q.p : "m", false);
 		$("a").value = q.a || ""; $("b").value = q.b || "";
 		Promise.all([q.a ? fromInput("a", false) : 0, q.b ? fromInput("b", false) : 0]).then(function () {
 			frame(); saveURL(); tick();
