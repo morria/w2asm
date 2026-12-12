@@ -997,7 +997,11 @@
 			} else if (proj === "g") p = d3.geoOrthographic().rotate(view.rot).clipAngle(90);
 			else if (proj === "eq") p = d3.geoEquirectangular().rotate([view.rot[0], 0]);
 			else p = d3.geoEqualEarth().rotate([view.rot[0], 0]);
-			p.precision(0.4).fitExtent(area(), { type: "Sphere" });
+			var small = window.innerWidth <= 520;
+			// The globe fills the window and runs just past its edges; on a
+			// phone it sits below the panel instead.
+			p.precision(0.4).fitExtent(proj === "g" && !small ? [[0, 0], [window.innerWidth, window.innerHeight]] : area(), { type: "Sphere" });
+			if (proj === "g") p.scale(p.scale() * 1.12);
 			var t = p.translate();
 			p.scale(p.scale() * view.k).translate([t[0] + view.ox, t[1] + view.oy]);
 			return p;
