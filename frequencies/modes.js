@@ -263,7 +263,7 @@ packet: {
 		"Ask local clubs which BBS or node frequencies are active.",
 		"Connect: C <node call>, then type ? for help."
 	],
-	links: [["Direwolf", "https://github.com/wb2osz/direwolf"]]
+	links: [["Direwolf", "https://github.com/wb2osz/direwolf"], ["ARRL detailed packet frequencies (PDF)", "https://www.arrl.org/files/file/8803051.pdf"]]
 },
 
 winlink: {

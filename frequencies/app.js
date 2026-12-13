@@ -509,9 +509,10 @@
 		h += "<h3>Things to try on the air</h3>" + cards(tx);
 		h += "<h3>Things to listen to (no license needed)</h3>" + cards(rx);
 		h += project("sdr");
+		h += "<h3>Operating considerately</h3><p>Band plans are voluntary agreements, not regulations. Nobody owns a frequency: listen first, ask if it is in use, and expect contests, DXpeditions and emergencies to spill outside the usual segments. Local coordinators can override the national plan, especially for repeaters on VHF and up.</p>";
 		h += "<h3>Sources</h3><p>Privileges from " + ext("https://www.ecfr.gov/current/title-47/part-97", "47 CFR Part 97") +
 			" (§97.301, §97.305, §97.313), including the 60 m changes of February 13, 2026. Segments from the " + ext("https://www.arrl.org/band-plan", "ARRL band plan") +
-			". Check both before you transmit; this page is a guide, not the rules.</p>";
+			", the " + ext("https://www.arrl.org/files/file/conop.pdf", "Considerate Operator's Frequency Guide") + " (HF), and the ARRL's " + ext("https://www.arrl.org/files/file/8803051.pdf", "detailed packet frequencies") + ". Check both the rules and the plan before you transmit; this page is a guide, not the rules.</p>";
 		h += '<p class="dim">' + link("/", "&larr; W2ASM").replace(" data-nav", "") + "</p>";
 		return { title: "Frequencies", html: h };
 	}
@@ -533,6 +534,7 @@
 		h += "<h3>" + (b.ham ? "Band plan and activity" : "Frequencies") + "</h3>" + useList(b.uses);
 		var modes = [];
 		b.uses.forEach(function (u) { if (modes.indexOf(u.mode) < 0) modes.push(u.mode); });
+		if (b.ham) h += '<p class="dim">Band plan: ' + ext("https://www.arrl.org/band-plan", "ARRL band plan") + (b.group === "HF" ? " and the " + ext("https://www.arrl.org/files/file/conop.pdf", "Considerate Operator's Frequency Guide") : "") + ". Voluntary; local coordinators may differ.</p>";
 		if (modes.length) h += "<h3>Things to try here</h3><p>" + modes.map(function (k) { return link(ROOT + k, esc(modeName(k))); }).join(" · ") + "</p>";
 		return { title: b.name, html: h };
 	}

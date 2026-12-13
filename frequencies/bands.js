@@ -78,7 +78,8 @@ var BANDS = [
 	"5351.5–5366.5 kHz: 9.15 W ERP maximum, 2.8 kHz bandwidth.",
 	"Channels centered on 5332, 5348, 5373 and 5405 kHz: 100 W ERP maximum, 2.8 kHz bandwidth. Tune USB 1.5 kHz below the center (5330.5, 5346.5, 5371.5, 5403.5).",
 	"ERP is relative to a half-wave dipole; keep gain data in your records if you use anything else.",
-	"Phone is upper sideband. CW and data must be centered on the channel or stay inside the 15 kHz band."
+	"Phone, CW and data all use USB. Put CW and data 1.5 kHz above the USB dial frequency, which is the channel center.",
+	"In the 15 kHz band, the ARRL plan asks multiple QRP users to share with one signal per channel."
   ],
   seg: [
 	[5.3305, 5.3335, "EAG", "USB phone, CW, data (100 W ERP)"],
@@ -186,7 +187,8 @@ var BANDS = [
 	[18.1046, "WSPR dial", "wspr"],
 	[18.105, 18.110, "Automatic data stations (Winlink)", "winlink", "FCC-designated segment for automatically controlled digital stations (97.221)."],
 	[18.110, "NCDXF/IARU beacons", "ncdxf", "Keep this frequency clear: ±500 Hz."],
-	[18.130, "QRP SSB calling", "qrp"]
+	[18.130, "QRP SSB calling", "qrp"],
+	[18.1625, "Digital voice", "freedv"]
   ] },
 
 { id: "15m", name: "15 meters", group: "HF", lo: 21.0, hi: 21.45,
@@ -243,6 +245,7 @@ var BANDS = [
 	[28.500, 29.700, "EAG", PHONE]
   ],
   use: [
+	[28.000, 28.070, "CW", "cw"],
 	[28.060, "QRP CW calling", "qrp"],
 	[28.070, 28.120, "RTTY and data", "rtty"],
 	[28.074, "FT8", "ft8"],
@@ -252,7 +255,9 @@ var BANDS = [
 	[28.090, "JTTY (preliminary)", "jtty"],
 	[28.1246, "WSPR dial", "wspr"],
 	[28.180, "FT4", "ft4"],
+	[28.150, 28.190, "CW", "cw"],
 	[28.190, 28.225, "Beacons", "beacon"],
+	[28.200, 28.300, "Beacons (ARRL band plan)", "beacon", "The ARRL band plan puts beacons at 28.200–28.300; the Considerate Operator's Frequency Guide uses 28.190–28.225."],
 	[28.200, "NCDXF/IARU beacons", "ncdxf", "Keep this frequency clear: ±500 Hz."],
 	[28.385, "QRP SSB calling", "qrp"],
 	[28.400, "SSB calling", "ssb", "The usual place to start an SSB contact on 10 meters, and a popular spot for Technicians."],
@@ -272,27 +277,46 @@ var BANDS = [
 	[50.1, 54.0, "EAGT", ALL]
   ],
   use: [
-	[50.060, 50.080, "Beacons", "beacon"],
+
+	[50.000, 50.100, "CW and beacons", "cw"],
+	[50.060, 50.080, "Beacon subband", "beacon"],
 	[50.090, "CW calling", "cw"],
-	[50.100, 50.125, "SSB DX window", "dx"],
+	[50.100, 50.300, "SSB and CW", "weak"],
+	[50.100, 50.125, "DX window", "dx"],
 	[50.125, "SSB calling", "weak"],
 	[50.160, "JTTY (preliminary)", "jtty", "This suggestion falls in the part of 6 m the band plan uses for SSB and CW, and it may move."],
 	[50.260, "MSK144 meteor scatter", "msk144"],
 	[50.275, "Q65", "q65"],
 	[50.293, "WSPR dial", "wspr"],
+	[50.300, 50.600, "All modes", "experimental"],
 	[50.313, "FT8", "ft8"],
 	[50.318, "FT4", "ft4"],
 	[50.400, "AM calling", "am"],
-	[50.620, "Packet calling", "packet"],
-	[50.800, 51.000, "Radio control", "rc"],
-	[51.120, 51.480, "FM repeater inputs", "repeater"],
-	[51.620, 51.980, "FM repeater outputs", "repeater"],
+	[50.600, 50.800, "Nonvoice communications", "packet"],
+	[50.620, "Digital (packet) calling", "packet"],
+	[50.800, 51.000, "Radio remote control (20 kHz channels)", "rc"],
+	[51.000, 51.100, "Pacific DX window", "dx"],
+	[51.120, 51.480, "Repeater inputs (19 channels)", "repeater"],
+	[51.120, 51.180, "Digital repeater inputs", "dv"],
+	[51.500, 51.600, "Simplex (6 channels)", "fm"],
+	[51.620, 51.980, "Repeater outputs (19 channels)", "repeater"],
+	[51.620, 51.680, "Digital repeater outputs", "dv"],
+	[52.000, 52.480, "Repeater inputs (23 channels)", "repeater"],
 	[52.020, "FM simplex", "fm"],
-	[52.525, "FM simplex calling", "fm"],
-	[52.000, 52.480, "FM repeater inputs", "repeater"],
-	[52.500, 52.980, "FM repeater outputs", "repeater"],
-	[53.000, 53.480, "FM repeater inputs", "repeater"],
-	[53.500, 53.980, "FM repeater outputs", "repeater"]
+	[52.040, "FM simplex", "fm"],
+	[52.200, "Test pair input", "repeater"],
+	[52.500, 52.980, "Repeater outputs (23 channels)", "repeater"],
+	[52.525, "Primary FM simplex", "fm"],
+	[52.540, "Secondary FM simplex", "fm"],
+	[52.700, "Test pair output", "repeater"],
+	[53.000, 53.480, "Repeater inputs (19 channels)", "repeater"],
+	[53.000, "Remote base FM simplex", "fm"],
+	[53.020, "FM simplex", "fm"],
+	[53.100, 53.400, "Radio remote control", "rc"],
+	[53.500, 53.980, "Repeater outputs (19 channels)", "repeater"],
+	[53.500, 53.800, "Radio remote control", "rc"],
+	[53.520, "FM simplex", "fm"],
+	[53.900, "FM simplex", "fm"]
   ] },
 
 { id: "2m", name: "2 meters", group: "VHF and UHF", lo: 144, hi: 148,
@@ -303,6 +327,7 @@ var BANDS = [
 	[144.1, 148.0, "EAGT", ALL]
   ],
   use: [
+
 	[144.000, 144.050, "EME (moonbounce) CW", "eme"],
 	[144.050, 144.100, "General CW and weak signals", "cw"],
 	[144.100, 144.200, "EME and weak-signal SSB", "weak"],
@@ -310,22 +335,29 @@ var BANDS = [
 	[144.160, "JTTY (preliminary)", "jtty"],
 	[144.170, "FT4", "ft4"],
 	[144.174, "FT8", "ft8"],
-	[144.200, "SSB calling", "weak"],
-	[144.275, 144.300, "Beacons", "beacon"],
-	[144.300, 144.500, "Satellites", "sat"],
+	[144.200, "National SSB calling", "weak"],
+	[144.200, 144.275, "General SSB", "weak"],
+	[144.275, 144.300, "Propagation beacons", "beacon"],
+	[144.300, 144.500, "New OSCAR subband (satellites)", "sat"],
 	[144.390, "APRS", "aprs"],
 	[144.489, "WSPR dial", "wspr"],
 	[144.490, "ISS voice uplink (Americas)", "iss"],
+	[144.500, 144.600, "Linear translator inputs", "sat"],
 	[144.600, 144.900, "FM repeater inputs", "repeater"],
+	[144.900, 145.100, "Weak signal and FM simplex", "fm"],
+	[145.010, 145.090, "Packet (odd hundredths: 145.01, .03, .05, .07, .09)", "packet", "The band plan notes these are widely used for packet."],
+	[145.100, 145.200, "Linear translator outputs", "sat"],
 	[145.200, 145.500, "FM repeater outputs", "repeater"],
+	[145.500, 145.800, "Miscellaneous and experimental", "experimental"],
+	[145.800, 146.000, "OSCAR subband (satellites)", "sat"],
 	[145.800, "ISS voice and SSTV downlink", "iss"],
 	[145.825, "ISS APRS digipeater", "aprs"],
-	[145.800, 146.000, "Satellites", "sat"],
 	[145.990, "ISS cross-band repeater uplink (PL 67)", "iss"],
 	[146.010, 146.370, "FM repeater inputs", "repeater"],
-	[146.400, 146.580, "FM simplex", "fm"],
+	[146.400, 146.580, "FM simplex", "fm", "146.40 is a repeater input in some areas."],
 	[146.520, "National FM simplex calling", "fm"],
-	[146.610, 147.390, "FM repeater outputs", "repeater"],
+	[146.610, 146.970, "FM repeater outputs", "repeater"],
+	[147.000, 147.390, "FM repeater outputs", "repeater"],
 	[147.420, 147.570, "FM simplex", "fm"],
 	[147.600, 147.990, "FM repeater inputs", "repeater"]
   ] },
@@ -338,11 +370,18 @@ var BANDS = [
 	[222.0, 225.0, "EAGT", ALL]
   ],
   use: [
+
 	[222.000, 222.150, "Weak-signal CW and SSB", "weak"],
+	[222.000, 222.025, "EME (moonbounce)", "eme"],
+	[222.050, 222.060, "Propagation beacons", "beacon"],
 	[222.100, "SSB and CW calling", "weak"],
-	[222.320, 223.380, "FM repeater inputs", "repeater"],
+	[222.150, 222.250, "Local coordinator's option", "experimental"],
+	[222.250, 223.380, "FM repeater inputs", "repeater"],
+	[223.400, 223.520, "FM simplex", "fm"],
 	[223.500, "National FM simplex calling", "fm"],
-	[224.000, 224.980, "FM repeater outputs", "repeater"]
+	[223.520, 223.640, "Digital and packet", "packet"],
+	[223.640, 223.700, "Links and control", "experimental"],
+	[223.850, 224.980, "FM repeater outputs", "repeater"]
   ] },
 
 { id: "70cm", name: "70 centimeters", group: "VHF and UHF", lo: 420, hi: 450,
@@ -350,19 +389,28 @@ var BANDS = [
   rules: ["1500 W PEP, with limits near some military radar sites (97.313).", "420–430 MHz is not available north of Line A (near the Canadian border).", "All license classes have full privileges."],
   seg: [[420, 450, "EAGT", ALL]],
   use: [
-	[420.000, 426.000, "ATV repeaters and links", "atv"],
+
+	[420.000, 426.000, "ATV repeater or simplex", "atv"],
+	[421.250, "ATV video control", "atv"],
 	[426.000, 432.000, "ATV simplex", "atv"],
+	[427.250, "ATV simplex video carrier", "atv"],
 	[432.000, 432.070, "EME (moonbounce)", "eme"],
-	[432.100, "SSB and CW calling", "weak"],
-	[432.300, 432.400, "Beacons", "beacon"],
+	[432.070, 432.100, "Weak-signal CW", "cw"],
+	[432.100, "70 cm calling", "weak"],
+	[432.100, 432.300, "Mixed-mode and weak signal", "weak"],
+	[432.300, 432.400, "Propagation beacons", "beacon"],
+	[432.400, 433.000, "Mixed-mode and weak signal", "weak"],
+	[433.000, 435.000, "Auxiliary and repeater links", "experimental"],
 	[433.920, "ISM gadgets (receive)", "ism", "License-free devices share this frequency: weather stations, sensors, key fobs."],
-	[435.000, 438.000, "Satellites", "sat"],
+	[435.000, 438.000, "Satellites only", "sat"],
 	[437.800, "ISS cross-band repeater downlink", "iss"],
-	[438.000, 444.000, "ATV and repeater links", "atv"],
+	[438.000, 444.000, "ATV repeater input and repeater links", "atv"],
+	[439.250, "ATV video carrier", "atv"],
 	[440.000, 450.000, "Digital voice repeaters (DMR, D-STAR, Fusion)", "dv", "Not a separate band plan segment: digital repeaters share the FM repeater pairs. Your local coordinator's list shows which are which."],
-	[442.000, 445.000, "FM repeaters", "repeater"],
+	[442.000, 445.000, "Repeater inputs and outputs (local option)", "repeater"],
+	[445.000, 447.000, "Shared: links, repeaters and simplex (local option)", "fm"],
 	[446.000, "National FM simplex calling", "fm"],
-	[447.000, 450.000, "FM repeaters", "repeater"]
+	[447.000, 450.000, "Repeater inputs and outputs (local option)", "repeater"]
   ] },
 
 { id: "33cm", name: "33 centimeters", group: "VHF and UHF", lo: 902, hi: 928,
@@ -370,10 +418,15 @@ var BANDS = [
   rules: ["1500 W PEP.", "Amateurs are secondary to industrial and government users and must accept interference from ISM devices.", "Restricted in parts of Colorado and Wyoming."],
   seg: [[902, 928, "EAGT", ALL]],
   use: [
-	[902.100, "Weak-signal calling", "weak"],
-	[903.100, "Weak-signal calling (alternate)", "weak"],
+
+	[902.000, 903.400, "Weak signal and calling", "weak", "902.000–902.075 may be repeater inputs or weak signal, depending on the region."],
+	[902.100, "Weak-signal calling (regional)", "weak"],
+	[903.100, "Weak-signal calling (regional)", "weak"],
+	[903.400, 909.000, "Mixed modes", "experimental"],
 	[906.875, "Meshtastic US LongFast", "meshtastic", "Default for most US Meshtastic nodes, which usually run license-free under Part 15."],
-	[927.000, 928.000, "FM repeaters and simplex", "repeater"]
+	[909.000, 927.000, "Broadband analog and digital (repeaters paired 25 MHz apart)", "repeater", "Regional coordinators often adjust the 33 cm plan; locally coordinated plans take precedence."],
+	[927.075, 927.125, "FM simplex", "fm"],
+	[927.500, "FM simplex calling", "fm"]
   ] },
 
 { id: "23cm", name: "23 centimeters", group: "Microwave", lo: 1240, hi: 1300,
@@ -381,11 +434,22 @@ var BANDS = [
   rules: ["1500 W PEP.", "Secondary to radiolocation (radar) and GPS/Galileo; must not interfere with them."],
   seg: [[1240, 1300, "EAGT", ALL]],
   use: [
-	[1240.000, 1246.000, "ATV", "atv"],
+
+	[1240.000, 1246.000, "ATV channel 1", "atv"],
+	[1246.000, 1248.000, "Point-to-point links", "experimental"],
+	[1252.000, 1258.000, "ATV channel 2", "atv"],
+	[1258.000, 1260.000, "Point-to-point links", "experimental"],
 	[1260.000, 1270.000, "Satellite uplinks", "sat"],
+	[1270.000, 1276.000, "Repeater inputs", "repeater"],
+	[1276.000, 1282.000, "ATV channel 3", "atv"],
+	[1282.000, 1288.000, "Repeater outputs", "repeater"],
 	[1294.500, "National FM simplex calling", "fm"],
-	[1296.000, 1296.050, "EME (moonbounce)", "eme"],
-	[1296.100, "CW and SSB calling", "microwave"]
+	[1295.000, 1297.000, "Narrowband segment", "microwave"],
+	[1295.800, 1296.080, "EME (moonbounce)", "eme"],
+	[1296.080, 1296.200, "Weak-signal CW and SSB", "microwave"],
+	[1296.100, "CW and SSB calling", "microwave"],
+	[1296.200, 1296.400, "Propagation beacons", "beacon"],
+	[1297.000, 1300.000, "Digital", "experimental"]
   ] },
 
 { id: "13cm", name: "13 centimeters", group: "Microwave", lo: 2300, hi: 2450,
@@ -393,9 +457,14 @@ var BANDS = [
   rules: ["1500 W PEP.", "Amateur segments are 2300–2310 and 2390–2450 MHz.", "No encryption: mesh networks must run in the clear under Part 97."],
   seg: [[2300, 2310, "EAGT", ALL], [2390, 2450, "EAGT", ALL]],
   use: [
-	[2304.100, "Weak-signal calling", "microwave"],
+
+	[2304.000, 2304.300, "Weak signal and EME", "microwave"],
+	[2304.100, "National weak-signal calling", "microwave"],
+	[2304.300, 2304.400, "Propagation beacons", "beacon"],
+	[2305.000, 2310.000, "Shared with wireless services", "experimental"],
 	[2390.000, 2450.000, "AREDN mesh networking", "mesh"],
-	[2400.000, 2450.000, "Satellites", "sat"]
+	[2400.000, 2410.000, "Amateur satellites", "sat"],
+	[2410.000, 2450.000, "Broadband modes", "experimental"]
   ] },
 
 { id: "5cm", name: "5 centimeters", group: "Microwave", lo: 5650, hi: 5925,
@@ -403,8 +472,15 @@ var BANDS = [
   rules: ["1500 W PEP.", "Secondary allocation; share with radar and ISM."],
   seg: [[5650, 5925, "EAGT", ALL]],
   use: [
+
+	[5650.000, 5670.000, "Satellite uplinks", "sat"],
 	[5650.000, 5925.000, "AREDN mesh networking", "mesh"],
-	[5760.100, "Weak-signal calling", "microwave"]
+	[5675.000, 5750.000, "Broadband analog and digital", "experimental"],
+	[5759.000, 5761.000, "Weak signal", "microwave"],
+	[5760.000, 5760.100, "EME (moonbounce)", "eme"],
+	[5760.100, "National weak-signal calling", "microwave"],
+	[5760.300, 5760.400, "Propagation beacons", "beacon"],
+	[5850.000, 5925.000, "Broadband analog and digital", "experimental"]
   ] },
 
 { id: "3cm", name: "3 centimeters", group: "Microwave", lo: 10000, hi: 10500,
@@ -412,8 +488,14 @@ var BANDS = [
   rules: ["1500 W PEP.", "Secondary to radiolocation."],
   seg: [[10000, 10500, "EAGT", ALL]],
   use: [
-	[10368.100, "Weak-signal calling", "microwave"],
-	[10450.000, 10500.000, "Satellites", "sat"]
+
+	[10125.000, 10200.000, "Broadband (paired)", "experimental"],
+	[10200.000, 10300.000, "Wideband (Gunnplexers)", "experimental"],
+	[10367.000, 10370.000, "Weak signal and narrowband FM", "microwave"],
+	[10368.100, "National weak-signal calling", "microwave"],
+	[10368.300, 10368.400, "Propagation beacons", "beacon"],
+	[10375.000, 10450.000, "Broadband (paired)", "experimental"],
+	[10450.000, 10500.000, "Satellites (space and telecommand)", "sat"]
   ] },
 
 { id: "1.2cm", name: "1.2 centimeters", group: "Microwave", lo: 24000, hi: 24250,
