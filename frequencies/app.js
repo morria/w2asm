@@ -91,7 +91,7 @@
 	}
 	function short(f) { // compact, for the list
 		if (f < 1) return trim(f * 1000, 1);
-		if (f >= 10000) return trim(f / 1000, 3) + "G";
+		if (f >= 10000) return trim(f / 1000, 3);
 		return trim(f, f < 1000 ? 3 : 0);
 	}
 
@@ -191,6 +191,32 @@
 		return f < 10 ? "LSB" : "USB";
 	}
 
+	// ---------- categories ----------
+
+	var CAT = {};
+	[["digital", "ft8 ft4 js8 wspr jtty psk rtty msk144 q65 winlink packet aprs dsstv"],
+	 ["voice", "ssb am fm repeater dv freedv nets sstv"],
+	 ["cw", "cw qrp beacon ncdxf dx contest weak microwave"],
+	 ["space", "sat iss eme"],
+	 ["other", "atv mesh meshtastic experimental rc lf"]].forEach(function (g) {
+		g[1].split(" ").forEach(function (k) { CAT[k] = g[0]; });
+	});
+	function cat(mode) { return MODES[mode] && MODES[mode].rx ? "listen" : CAT[mode] || "other"; }
+	var CAT_NAMES = [["digital", "Digital"], ["voice", "Voice and image"], ["cw", "CW, beacons, weak signal"], ["space", "Space"], ["other", "Other"], ["listen", "Listen only"]];
+	function dot(u) { return '<i class="dot k-' + cat(u.mode) + (u.range ? " range" : "") + '"></i>'; }
+	function segShort(s) {
+		var k = segKind(s);
+		if (s.band.id === "60m") return /9\.15/.test(s.modes) ? "USB, CW, data · 9.15 W" : "USB, CW, data · 100 W";
+		return { data: "CW · RTTY · data", phone: "CW · phone · image", all: "All modes", cw: s.modes }[k];
+	}
+	// 144.050–144.100 -> 144.050–.100
+	function compactRange(lo, hi) {
+		var a = short(lo), b = short(hi);
+		var ia = a.split("."), ib = b.split(".");
+		if (ia.length === 2 && ib.length === 2 && ia[0] === ib[0]) return a + "–." + ib[1];
+		return a + "–" + b;
+	}
+
 	// ---------- list ----------
 
 	var listEl = document.getElementById("list");
@@ -206,7 +232,7 @@
 			html += '<a class="b" href="' + ROOT + esc(b.id) + '" data-nav data-text="' + esc(b.name + " " + b.id) + '"><span class="n">' + esc(b.name) + '</span><span class="r">' + (b.ham ? showRange(b.lo, b.hi) : "") + "</span></a>";
 			html += '<div class="kids">';
 			b.segs.forEach(function (s) {
-				html += '<a class="s" href="' + segHref(s) + '" data-nav data-text="">' + chips(s.cls) + '<span class="f">' + short(s.lo) + "–" + short(s.hi) + '</span><span class="n dim">' + esc(s.modes) + "</span></a>";
+				html += '<a class="s" href="' + segHref(s) + '" data-nav data-text="" title="' + esc(showRange(s.lo, s.hi) + " · " + s.modes) + '">' + chips(s.cls) + '<span class="f">' + compactRange(s.lo, s.hi) + '</span><span class="n">' + esc(segShort(s)) + "</span></a>";
 				s.uses.forEach(function (u) { html += useRow(u, ""); });
 			});
 			(b.loose || []).forEach(function (u) { html += useRow(u, " top"); });
@@ -216,7 +242,7 @@
 	}
 	function useRow(u, extra) {
 		var text = u.name + " " + modeName(u.mode) + " " + u.mode + " " + key(u.lo);
-		return '<a class="u' + extra + '" href="' + useHref(u) + '" data-nav data-text="' + esc(text) + '"><span class="f">' + (u.range ? short(u.lo) + "–" : "") + short(u.hi) + '</span><span class="n">' + esc(u.name) + "</span></a>";
+		return '<a class="u' + extra + '" href="' + useHref(u) + '" data-nav data-text="' + esc(text) + '" title="' + esc(u.name) + '">' + dot(u) + '<span class="f">' + (u.range ? compactRange(u.lo, u.hi) : short(u.lo)) + '</span><span class="n">' + esc(u.name) + "</span></a>";
 	}
 
 	function markList(r) {
@@ -323,38 +349,43 @@
 
 		// Privilege segments
 		if (segs.length) {
-			h += '<rect class="bg" x="0" y="0" width="' + W + '" height="26"/>';
+			var SB = 30;
+			h += '<rect class="bg" x="0" y="0" width="' + W + '" height="' + SB + '" rx="3"/>';
 			segs.forEach(function (s) {
 				var a = x(s.lo), w = Math.max(1, x(s.hi) - a);
 				var label = CLASSES.filter(function (c) { return s.cls.indexOf(c[0]) >= 0; }).map(function (c) { return c[0]; }).join(" ");
 				var kind = segKind(s);
-				var words = { data: "CW · data", phone: "Phone", all: "All modes", cw: s.modes }[kind];
-				var t = w > (label.length + words.length + 3) * 6.5 ? label + "  " + words : w > label.length * 7 + 6 ? label : "";
-				h += link(segHref(s), '<g><rect class="sg ' + kind + '" x="' + a.toFixed(1) + '" y="0" width="' + w.toFixed(1) + '" height="26">' + title(showRange(s.lo, s.hi) + " · " + s.modes) + "</rect>" +
-					(t ? '<text class="sgt" x="' + (a + 5).toFixed(1) + '" y="17">' + esc(t) + "</text>" : "") + "</g>");
+				var words = { data: "CW · data", phone: "Phone", all: "All modes", cw: "CW only" }[kind];
+				var t = w > (label.length + words.length + 3) * 6.6 + 10 ? label + "   " + words : w > label.length * 7 + 10 ? label : "";
+				h += link(segHref(s), '<g><rect class="sg ' + kind + '" x="' + a.toFixed(1) + '" y="0" width="' + w.toFixed(1) + '" height="' + SB + '">' + title(showRange(s.lo, s.hi) + " · " + s.modes) + "</rect>" +
+					(a > 0.5 ? '<line class="sgb" x1="' + a.toFixed(1) + '" x2="' + a.toFixed(1) + '" y1="0" y2="' + SB + '"/>' : "") +
+					(t ? '<text class="sgt" x="' + (a + 7).toFixed(1) + '" y="19">' + esc(t) + "</text>" : "") + "</g>");
 			});
-			y = 34;
+			y = SB + 10;
 		}
 
+		var leadTop = segs.length ? 30 : 0;
 		// Band plan ranges
 		var uses = (opts.uses || USES).filter(function (u) { return u.hi > lo + EPS && u.lo < hi - EPS || (!u.range && u.lo >= lo - EPS && u.lo <= hi + EPS); });
 		var ranges = uses.filter(function (u) { return u.range; });
 		var spots = uses.filter(function (u) { return !u.range; });
 		var lane = lanes(ranges, x), nl = ranges.length ? Math.max.apply(null, lane) + 1 : 0;
 		ranges.forEach(function (u, i) {
-			var a = x(u.lo), w = Math.max(2, x(u.hi) - a), yy = y + lane[i] * 22;
-			var fits = w > u.name.length * 6.2 + 10;
-			h += link(useHref(u), '<g><rect class="rg" x="' + a.toFixed(1) + '" y="' + yy + '" width="' + w.toFixed(1) + '" height="18" rx="2">' + title(u.name + " · " + showRange(u.lo, u.hi)) + "</rect>" +
-				(fits ? '<text class="rgt" x="' + (a + 5).toFixed(1) + '" y="' + (yy + 13) + '">' + esc(u.name) + "</text>" : "") + "</g>");
+			var a = x(u.lo), w = Math.max(3, x(u.hi) - a), yy = y + lane[i] * 22;
+			var room = Math.floor((w - 10) / 6.1), t = "";
+			if (room >= u.name.length) t = u.name;
+			else if (room >= 6) t = u.name.slice(0, room - 1).replace(/[\s(·,]+$/, "") + "…";
+			h += link(useHref(u), '<g class="k-' + cat(u.mode) + '"><rect class="rg" x="' + a.toFixed(1) + '" y="' + yy + '" width="' + w.toFixed(1) + '" height="18" rx="3">' + title(u.name + " · " + showRange(u.lo, u.hi)) + "</rect>" +
+				(t ? '<text class="rgt" x="' + (a + 5).toFixed(1) + '" y="' + (yy + 13) + '">' + esc(t) + "</text>" : "") + "</g>");
 		});
-		y += nl * 22 + (nl ? 6 : 0);
+		y += nl * 22 + (nl ? 8 : 0);
 
 		// Spots: a tick, and a label where there's room (up to 4 rows)
 		if (spots.length) {
-			var rows = [[], [], [], [], []], top = y;
+			var rows = [[], [], [], [], [], []], top = y;
 			spots.sort(function (p, q) { return p.lo - q.lo; });
 			var placed = spots.map(function (u) {
-				var cx = x(u.lo), label = short(u.lo) + " " + u.name, w = label.length * 6.1;
+				var cx = x(u.lo), label = short(u.lo) + "  " + u.name, w = label.length * 6.3;
 				var left = cx + w > W ? cx - w - 4 : cx + 4;
 				for (var r = 0; r < rows.length; r++) {
 					if (rows[r].every(function (iv) { return left > iv[1] + 6 || left + w < iv[0] - 6; })) {
@@ -365,13 +396,14 @@
 				return { u: u, cx: cx, r: -1 };
 			});
 			var used = rows.filter(function (r) { return r.length; }).length;
-			var bottom = top + Math.max(1, used) * 16 + 4;
+			var bottom = top + Math.max(1, used) * 17 + 6;
 			var labels = "";
 			placed.forEach(function (p) {
-				var ly = p.r < 0 ? top + 8 : top + p.r * 16 + 11, dy = p.r < 0 ? top + 4 : ly - 4;
-				h += link(useHref(p.u), "<g>" + '<line class="sp" x1="' + p.cx.toFixed(1) + '" x2="' + p.cx.toFixed(1) + '" y1="0" y2="' + dy + '"/>' +
-					'<circle class="spd" cx="' + p.cx.toFixed(1) + '" cy="' + dy + '" r="2.5">' + title(show(p.u.lo) + " · " + p.u.name) + "</circle></g>");
-				if (p.r >= 0) labels += link(useHref(p.u), '<text class="spt" x="' + p.left.toFixed(1) + '" y="' + ly + '">' + esc(p.label) + "</text>");
+				var ly = p.r < 0 ? top + 8 : top + p.r * 17 + 12, dy = p.r < 0 ? top + 4 : ly - 4;
+				var k = "k-" + cat(p.u.mode);
+				h += link(useHref(p.u), '<g class="' + k + '"><line class="sp" x1="' + p.cx.toFixed(1) + '" x2="' + p.cx.toFixed(1) + '" y1="' + leadTop + '" y2="' + dy + '"/>' +
+					'<circle class="spd" cx="' + p.cx.toFixed(1) + '" cy="' + dy + '" r="3">' + title(show(p.u.lo) + " · " + p.u.name) + "</circle></g>");
+				if (p.r >= 0) labels += link(useHref(p.u), '<text class="spt" x="' + p.left.toFixed(1) + '" y="' + ly + '"><tspan class="fq">' + esc(short(p.u.lo)) + "</tspan>  " + esc(p.u.name) + "</text>");
 			});
 			h += labels;
 			y = bottom;
@@ -395,7 +427,7 @@
 		var first = Math.ceil((lo - EPS) / step) * step, lastX = -99;
 		for (var f = first; f <= hi + EPS; f += step) {
 			var tx = x(f);
-			axis += '<line class="axl" x1="' + tx.toFixed(1) + '" x2="' + tx.toFixed(1) + '" y1="' + (y + 2) + '" y2="' + (y + 6) + '"/>';
+			axis += '<line class="axl axt" x1="' + tx.toFixed(1) + '" x2="' + tx.toFixed(1) + '" y1="' + (y + 2) + '" y2="' + (y + 6) + '"/>';
 			if (tx - lastX > 60 && tx < W - 50) {
 				axis += '<text class="ax" x="' + tx.toFixed(1) + '" y="' + (y + 18) + '" text-anchor="' + (tx < 20 ? "start" : "middle") + '">' + tickLabel(f, step) + "</text>";
 				lastX = tx;
@@ -413,7 +445,9 @@
 		var out = "";
 		if (band && band.ham && (lo > band.lo + EPS || hi < band.hi - EPS)) out += diagram(band.lo, band.hi, { mini: true, hl: [lo, hi], segs: band.segs });
 		out += diagram(lo, hi, { segs: band && band.ham ? band.segs : [], uses: opts.uses || (band ? band.uses : null), mark: opts.mark, hl: opts.hl });
-		if (band && band.ham) out += '<p class="legend"><i class="lg data"></i>CW and data<i class="lg phone"></i>Phone and image<i class="lg all"></i>All modes<i class="lg cw"></i>CW only · E A G T = license classes allowed · dots are known frequencies</p>';
+		if (band && band.ham) out += '<div class="key"><span><i class="sw data"></i>CW and data</span><span><i class="sw phone"></i>Phone and image</span><span><i class="sw all"></i>All modes</span><span><i class="sw cw"></i>CW only</span><span>E A G T: license classes allowed</span></div>';
+		var shown = (opts.uses || (band ? band.uses : USES)).filter(function (u) { return u.hi >= lo - EPS && u.lo <= hi + EPS; });
+		out += catKey(shown);
 		return '<div class="dias">' + out + "</div>";
 	}
 
@@ -479,13 +513,32 @@
 			(ok.length ? " (" + ok.join(", ") + " licensees are fine)" : "") + ". Move the dial so the whole signal stays inside your privileges.</p>";
 	}
 
-	function useList(list, opts) {
+	function useRowHtml(u, opts) {
 		opts = opts || {};
+		return '<tr class="u"><td class="d">' + dot(u) + '</td><td class="f">' + esc(u.range ? compactRange(u.lo, u.hi) + (u.lo < 1 ? " kHz" : u.lo >= 10000 ? " GHz" : " MHz") : show(u.lo)) + "</td><td>" + link(useHref(u), esc(u.name)) +
+			(opts.band ? ' <span class="dim">· ' + esc(u.band.name) + "</span>" : "") + '</td><td class="m">' + esc(modeName(u.mode)) + "</td></tr>";
+	}
+	function useList(list, opts) {
 		if (!list.length) return "";
-		return '<ul class="plain">' + list.map(function (u) {
-			return '<li><span class="f">' + esc(u.range ? showRange(u.lo, u.hi) : show(u.lo)) + "</span><span>" + link(useHref(u), esc(u.name)) +
-				(opts.band ? ' <span class="dim">' + esc(u.band.name) + "</span>" : "") + "</span></li>";
-		}).join("") + "</ul>";
+		return '<table class="plan">' + list.map(function (u) { return useRowHtml(u, opts); }).join("") + "</table>";
+	}
+	function planTable(b) {
+		var h = '<table class="plan">';
+		b.segs.forEach(function (s) {
+			h += '<tr class="seg"><td colspan="4">' + chips(s.cls) + link(segHref(s), showRange(s.lo, s.hi)) + " &nbsp;·&nbsp; " + esc(s.modes) +
+				(s.tech && s.cls.indexOf("T") >= 0 ? '<span class="tech">Technician: ' + esc(s.tech) + "</span>" : "") + "</td></tr>";
+			if (s.uses.length) h += s.uses.map(function (u) { return useRowHtml(u); }).join("");
+			else h += '<tr class="empty"><td></td><td colspan="3">Nothing specific in the band plan.</td></tr>';
+		});
+		if (b.loose && b.loose.length) h += b.loose.map(function (u) { return useRowHtml(u); }).join("");
+		return h + "</table>";
+	}
+	function catKey(list) {
+		var seen = {};
+		list.forEach(function (u) { seen[cat(u.mode)] = 1; });
+		var items = CAT_NAMES.filter(function (c) { return seen[c[0]]; });
+		if (!items.length) return "";
+		return '<div class="key">' + items.map(function (c) { return '<span><i class="dot k-' + c[0] + '"></i>' + c[1] + "</span>"; }).join("") + "</div>";
 	}
 
 	function pageHome() {
@@ -499,12 +552,12 @@
 			return '<div class="cards">' + list.map(function (k) {
 				var m = MODES[k];
 				var first = m.what.split(/(?<=\.)\s/)[0];
-				return link(ROOT + k, esc(m.name) + "<span>" + esc(first) + "</span>");
+				return link(ROOT + k, '<b><i class="dot k-' + cat(k) + '"></i>' + esc(m.name) + "</b><span>" + esc(first) + "</span>");
 			}).join("") + "</div>";
 		}
 		var h = "<h2>What can I do here?</h2>";
 		h += '<p class="sub">Type a frequency, a band or an activity.</p>';
-		h += "<p>Every US amateur band, who may transmit where, what the band plan uses each part for, and popular signals anyone can listen to. Pick anything to see how to get it running: what you need, the steps, and where to learn more.</p>";
+		h += '<p class="lede">Every US amateur band, who may transmit where, what the band plan uses each part for, and popular signals anyone can listen to. Pick anything to see how to get it running: what you need, the steps, and where to learn more.</p>';
 		h += '<p class="dim">Try ' + link(ROOT + "14.074", "14.074") + ", " + link(ROOT + "146.520", "146.52") + ", " + link(ROOT + "1090", "1090") + ", " + link(ROOT + "40m", "40m") + " or " + link(ROOT + "aprs", "APRS") + ".</p>";
 		h += "<h3>Things to try on the air</h3>" + cards(tx);
 		h += "<h3>Things to listen to (no license needed)</h3>" + cards(rx);
@@ -521,17 +574,14 @@
 		var h = crumb([link(ROOT, "All")]);
 		h += "<h2>" + esc(b.name) + "</h2>";
 		h += '<p class="sub">' + (b.ham ? showRange(b.lo, b.hi) : "Receive only") + "</p>";
-		h += "<p>" + esc(b.about) + "</p>";
-		if (b.ham) h += rangeDiagrams(b.lo, b.hi, b);
+		h += '<p class="lede">' + esc(b.about) + "</p>";
 		if (b.ham) {
-			h += "<h3>Who can transmit where</h3><table><tr><th>Segment</th><th>Licenses</th><th>Modes</th></tr>";
-			b.segs.forEach(function (s) {
-				h += "<tr><td>" + link(segHref(s), showRange(s.lo, s.hi)) + "</td><td>" + chips(s.cls) + "</td><td>" + esc(s.modes) + (s.tech && s.cls.indexOf("T") >= 0 ? '<br><span class="dim">Technician: ' + esc(s.tech) + "</span>" : "") + "</td></tr>";
-			});
-			h += "</table>";
+			h += rangeDiagrams(b.lo, b.hi, b);
+			h += "<h3>Band plan by privilege segment</h3>" + planTable(b);
 			if (b.rules && b.rules.length) h += "<h3>Rules</h3><ul>" + b.rules.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
+		} else {
+			h += "<h3>Frequencies</h3>" + useList(b.uses);
 		}
-		h += "<h3>" + (b.ham ? "Band plan and activity" : "Frequencies") + "</h3>" + useList(b.uses);
 		var modes = [];
 		b.uses.forEach(function (u) { if (modes.indexOf(u.mode) < 0) modes.push(u.mode); });
 		if (b.ham) h += '<p class="dim">Band plan: ' + ext("https://www.arrl.org/band-plan", "ARRL band plan") + (b.group === "HF" ? " and the " + ext("https://www.arrl.org/files/file/conop.pdf", "Considerate Operator's Frequency Guide") : "") + ". Voluntary; local coordinators may differ.</p>";
