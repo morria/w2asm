@@ -40,12 +40,12 @@ h2 {
 #mine { margin: 48px 0 0; padding-top: 28px; border-top: 1px solid var(--line); }
 .cards {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 420px));
-	gap: 26px 48px;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+	gap: 26px 32px;
 	margin-top: 20px;
 }
 /* column widths are the two files' pixel widths, so each pair is to scale */
-.card { display: grid; grid-template-columns: 1152fr 320fr; gap: 14px; }
+.card { max-width: 420px; display: grid; grid-template-columns: 1152fr 320fr; gap: 14px; }
 .card a {
 	display: grid;
 	grid-template-rows: 1fr 44px;
