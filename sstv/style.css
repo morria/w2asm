@@ -37,11 +37,27 @@ h2 {
 	text-transform: uppercase;
 	margin: 0 0 0.7em;
 }
-#mine { margin: 48px 0 0; }
-.pair { display: flex; gap: 14px; margin-bottom: 22px; }
-.pair a { flex: 0 1 auto; min-width: 0; color: var(--fg2); font-size: 13px; line-height: 18px; }
-.pair img { display: block; height: 180px; width: auto; max-width: 100%; object-fit: contain; border-radius: 3px; margin-bottom: 6px; }
-@media (max-width: 520px) { .pair img { height: auto; } .pair a { flex: 1 1 0; } }
+#mine { margin: 48px 0 0; padding-top: 28px; border-top: 1px solid var(--line); }
+.cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 420px));
+	gap: 26px 48px;
+	margin-top: 20px;
+}
+/* column widths are the two files' pixel widths, so each pair is to scale */
+.card { display: grid; grid-template-columns: 1152fr 320fr; gap: 14px; }
+.card a {
+	display: grid;
+	grid-template-rows: 1fr 44px;
+	align-items: end;
+	color: var(--fg2);
+	font-size: 13px;
+	line-height: 18px;
+	font-variant-numeric: tabular-nums;
+}
+.card img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 3px; }
+.card span { align-self: start; padding-top: 8px; white-space: nowrap; }
+.card b { display: block; color: var(--fg); font-weight: 500; letter-spacing: 0.04em; }
 .sub { color: var(--fg2); max-width: 560px; margin: 0 0 0.6em; }
 #count { color: var(--fg3); }
 
