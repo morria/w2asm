@@ -37,8 +37,9 @@ h2 {
 	text-transform: uppercase;
 	margin: 0 0 0.7em;
 }
-#mine { margin: 24px 0 44px; }
-#mine img { display: block; max-width: 100%; height: auto; }
+#mine { margin: 48px 0 0; }
+#mine a { display: inline-block; }
+#mine img { display: block; width: 260px; max-width: 100%; height: auto; border-radius: 3px; }
 #mine .sub { margin-top: 10px; }
 .sub { color: var(--fg2); max-width: 560px; margin: 0 0 0.6em; }
 #count { color: var(--fg3); }
