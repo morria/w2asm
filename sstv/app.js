@@ -45,8 +45,6 @@
 		var a = el('a', null, call);
 		var base = call.split('/').sort(function (x, y) { return y.length - x.length; })[0];
 		a.href = 'https://www.qrz.com/db/' + encodeURIComponent(base);
-		a.target = '_blank';
-		a.rel = 'noopener';
 		a.title = call + ' on QRZ';
 		return a;
 	}
