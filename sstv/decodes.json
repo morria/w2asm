@@ -6,5 +6,6 @@
   {"file": "20261215T194601Z_14.230MHz_Martin1.png", "time": "2026-12-15T19:46:01Z", "freq_hz": 14230000, "mode": "Martin 1", "call": "KS4OT", "note": "Second copy"},
   {"file": "20261215T195350Z_14.230MHz_Martin2.png", "time": "2026-12-15T19:53:50Z", "freq_hz": 14230000, "mode": "Martin 2", "call": "AG9SG"},
   {"file": "20261216T133338Z_14.230MHz_Scottie1.png", "time": "2026-12-16T13:33:38Z", "freq_hz": 14230000, "mode": "Scottie 1"},
-  {"file": "20261216T135530Z_14.230MHz_Scottie1.png", "time": "2026-12-16T13:55:30Z", "freq_hz": 14230000, "mode": "Scottie 1"}
+  {"file": "20261216T135530Z_14.230MHz_Scottie1.png", "time": "2026-12-16T13:55:30Z", "freq_hz": 14230000, "mode": "Scottie 1"},
+  {"file": "20261216T185721Z_14.230MHz_Scottie1.png", "time": "2026-12-16T18:57:21Z", "freq_hz": 14230000, "mode": "Scottie 1"}
 ]
