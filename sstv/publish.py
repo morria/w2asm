@@ -29,7 +29,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 EXPORT = Path.home() / 'd/hackrf-web/tools/export_sstv.py'
-MIN_SYNC = 15       # percent of lines that kept sync; below this it's mostly noise
 SAME_PICTURE = 30   # seconds; two decodes starting this close are one picture
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*\.png')
 
@@ -63,11 +62,9 @@ def png_parts(data):
     raise ValueError('PNG is cut short')
 
 
-def too_noisy(d):
-    if d.get('noise') or d.get('quality') not in ('good', 'partial'):
-        return True
-    m = re.search(r'(\d+)% of lines synced', d.get('detail') or '')
-    return bool(m) and int(m.group(1)) < MIN_SYNC
+def no_picture(d):
+    """Only what the decoder itself calls nothing. Partial and noisy pictures go up too."""
+    return bool(d.get('noise')) or d.get('quality') not in ('good', 'partial')
 
 
 def start(iso):
@@ -103,8 +100,8 @@ def find_new(export_dir, entries):
         if not NAME.fullmatch(name):
             print(f'skip {name!r}: unexpected file name')
             continue
-        if too_noisy(d):
-            print(f'skip {name}: mostly noise ({d.get("detail")})')
+        if no_picture(d):
+            print(f'skip {name}: no picture ({d.get("detail")})')
             continue
         try:
             png, digest = png_parts((export_dir / name).read_bytes())
