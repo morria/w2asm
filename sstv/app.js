@@ -40,6 +40,17 @@
 		return e;
 	}
 
+	// The callsign, linked to its QRZ page ("K1ABC/P" looks up K1ABC).
+	function callLink(call) {
+		var a = el('a', null, call);
+		var base = call.split('/').sort(function (x, y) { return y.length - x.length; })[0];
+		a.href = 'https://www.qrz.com/db/' + encodeURIComponent(base);
+		a.target = '_blank';
+		a.rel = 'noopener';
+		a.title = call + ' on QRZ';
+		return a;
+	}
+
 	function caption(d) {
 		var parts = [timeText(d.time), freqText(d.freq_hz), d.mode].filter(Boolean);
 		return parts.join(' · ');
@@ -53,7 +64,9 @@
 	function open(d) {
 		big.src = '/sstv/img/' + d.file;
 		big.alt = d.call ? 'SSTV picture from ' + d.call : 'SSTV picture';
-		cap.textContent = [d.call, caption(d), d.note].filter(Boolean).join(' · ');
+		cap.textContent = '';
+		if (d.call) cap.append(callLink(d.call), ' · ');
+		cap.append([caption(d), d.note].filter(Boolean).join(' · '));
 		if (view.showModal) view.showModal(); else window.open(big.src);
 	}
 	view.addEventListener('click', function (e) { if (e.target === view || e.target === big) view.close(); });
@@ -78,7 +91,9 @@
 				b.addEventListener('click', function () { open(d); });
 				f.appendChild(b);
 				var c = el('figcaption');
-				c.appendChild(el('div', d.call ? 'call' : 'call unk', d.call || (d.call === '' ? 'Callsign not legible' : 'Callsign not read yet')));
+				var who = el('div', d.call ? 'call' : 'call unk');
+				who.append(d.call ? callLink(d.call) : d.call === '' ? 'Callsign not legible' : 'Callsign not read yet');
+				c.appendChild(who);
 				c.appendChild(el('div', 'meta', caption(d)));
 				if (d.note) c.appendChild(el('div', 'note', d.note));
 				f.appendChild(c);
