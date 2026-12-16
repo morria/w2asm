@@ -1,4 +1,5 @@
-// SSTV gallery — W2ASM. Reads /sstv/decodes.json (newest first; time, freq_hz, mode and note are optional).
+// SSTV gallery — W2ASM. Reads /sstv/decodes.json (newest first; time, freq_hz, mode and note are optional;
+// call is missing until someone reads it, and "" if it can't be read). publish.py adds new ones.
 (function () {
 	'use strict';
 
@@ -77,7 +78,7 @@
 				b.addEventListener('click', function () { open(d); });
 				f.appendChild(b);
 				var c = el('figcaption');
-				c.appendChild(el('div', d.call ? 'call' : 'call unk', d.call || 'Callsign not legible'));
+				c.appendChild(el('div', d.call ? 'call' : 'call unk', d.call || (d.call === '' ? 'Callsign not legible' : 'Callsign not read yet')));
 				c.appendChild(el('div', 'meta', caption(d)));
 				if (d.note) c.appendChild(el('div', 'note', d.note));
 				f.appendChild(c);

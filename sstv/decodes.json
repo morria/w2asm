@@ -1,7 +1,7 @@
 [
   {"file": "20261214T171448Z_14.230MHz_Scottie1.png", "time": "2026-12-14T17:14:48Z", "freq_hz": 14230000, "mode": "Scottie 1", "call": "NE4S", "note": "Calling WB7AM; only the top strip arrived"},
   {"file": "20261214T203511Z_14.230MHz_Scottie2.png", "time": "2026-12-14T20:35:11Z", "freq_hz": 14230000, "mode": "Scottie 2", "call": "W9DRK"},
-  {"file": "20261214T204148Z_14.230MHz_Martin1.png", "time": "2026-12-14T20:41:48Z", "freq_hz": 14230000, "mode": "Martin 1"},
+  {"file": "20261214T204148Z_14.230MHz_Martin1.png", "time": "2026-12-14T20:41:48Z", "freq_hz": 14230000, "mode": "Martin 1", "call": ""},
   {"file": "20261215T194022Z_14.230MHz_Martin1.png", "time": "2026-12-15T19:40:22Z", "freq_hz": 14230000, "mode": "Martin 1", "call": "KS4OT"},
   {"file": "20261215T194601Z_14.230MHz_Martin1.png", "time": "2026-12-15T19:46:01Z", "freq_hz": 14230000, "mode": "Martin 1", "call": "KS4OT", "note": "Second copy"},
   {"file": "20261215T195350Z_14.230MHz_Martin2.png", "time": "2026-12-15T19:53:50Z", "freq_hz": 14230000, "mode": "Martin 2", "call": "AG9SG"}
