@@ -26,12 +26,12 @@
   {"file": "20261217T175036Z_14.230MHz_Scottie1.png", "time": "2026-12-17T17:50:36Z", "freq_hz": 14230000, "mode": "Scottie 1", "call": "AK9DX"},
   {"file": "20261217T175929Z_14.230MHz_Scottie1.png", "time": "2026-12-17T17:59:29Z", "freq_hz": 14230000, "mode": "Scottie 1", "call": "AK9DX"},
   {"file": "20261217T180602Z_14.230MHz_Scottie2.png", "time": "2026-12-17T18:06:02Z", "freq_hz": 14230000, "mode": "Scottie 2", "call": ""},
-  {"file": "20261217T184954Z_14.230MHz_Martin1.png", "time": "2026-12-17T18:49:54Z", "freq_hz": 14230000, "mode": "Martin 1"},
-  {"file": "20261217T185441Z_14.230MHz_Martin1.png", "time": "2026-12-17T18:54:41Z", "freq_hz": 14230000, "mode": "Martin 1"},
-  {"file": "20261217T190245Z_14.230MHz_Martin2.png", "time": "2026-12-17T19:02:45Z", "freq_hz": 14230000, "mode": "Martin 2"},
-  {"file": "20261217T190348Z_14.230MHz_Martin2.png", "time": "2026-12-17T19:03:48Z", "freq_hz": 14230000, "mode": "Martin 2"},
-  {"file": "20261217T190614Z_14.230MHz_Martin2.png", "time": "2026-12-17T19:06:14Z", "freq_hz": 14230000, "mode": "Martin 2"},
-  {"file": "20261217T190931Z_14.230MHz_Martin2.png", "time": "2026-12-17T19:09:31Z", "freq_hz": 14230000, "mode": "Martin 2"},
-  {"file": "20261217T191555Z_14.230MHz_Martin1.png", "time": "2026-12-17T19:15:55Z", "freq_hz": 14230000, "mode": "Martin 1"},
-  {"file": "20261217T192214Z_14.230MHz_Robot36.png", "time": "2026-12-17T19:22:14Z", "freq_hz": 14230000, "mode": "Robot 36"}
+  {"file": "20261217T184954Z_14.230MHz_Martin1.png", "time": "2026-12-17T18:49:54Z", "freq_hz": 14230000, "mode": "Martin 1", "call": "N3CHX"},
+  {"file": "20261217T185441Z_14.230MHz_Martin1.png", "time": "2026-12-17T18:54:41Z", "freq_hz": 14230000, "mode": "Martin 1", "call": ""},
+  {"file": "20261217T190245Z_14.230MHz_Martin2.png", "time": "2026-12-17T19:02:45Z", "freq_hz": 14230000, "mode": "Martin 2", "call": "KS4OT"},
+  {"file": "20261217T190348Z_14.230MHz_Martin2.png", "time": "2026-12-17T19:03:48Z", "freq_hz": 14230000, "mode": "Martin 2", "call": "KS4YX"},
+  {"file": "20261217T190614Z_14.230MHz_Martin2.png", "time": "2026-12-17T19:06:14Z", "freq_hz": 14230000, "mode": "Martin 2", "call": "KS4OT"},
+  {"file": "20261217T190931Z_14.230MHz_Martin2.png", "time": "2026-12-17T19:09:31Z", "freq_hz": 14230000, "mode": "Martin 2", "call": "KS4OT"},
+  {"file": "20261217T191555Z_14.230MHz_Martin1.png", "time": "2026-12-17T19:15:55Z", "freq_hz": 14230000, "mode": "Martin 1", "call": "KS4OT"},
+  {"file": "20261217T192214Z_14.230MHz_Robot36.png", "time": "2026-12-17T19:22:14Z", "freq_hz": 14230000, "mode": "Robot 36", "call": "VA3RTG"}
 ]
