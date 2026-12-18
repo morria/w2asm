@@ -35,5 +35,9 @@
   {"file": "20261217T191555Z_14.230MHz_Martin1.png", "time": "2026-12-17T19:15:55Z", "freq_hz": 14230000, "mode": "Martin 1", "call": "KS4OT"},
   {"file": "20261217T192214Z_14.230MHz_Robot36.png", "time": "2026-12-17T19:22:14Z", "freq_hz": 14230000, "mode": "Robot 36", "call": "VA3RTG"},
   {"file": "20261217T201536Z_14.230MHz_Robot36.png", "time": "2026-12-17T20:15:36Z", "freq_hz": 14230000, "mode": "Robot 36", "call": "N3CHX"},
-  {"file": "20261217T202138Z_14.230MHz_Robot36.png", "time": "2026-12-17T20:21:38Z", "freq_hz": 14230000, "mode": "Robot 36", "call": ""}
+  {"file": "20261217T202138Z_14.230MHz_Robot36.png", "time": "2026-12-17T20:21:38Z", "freq_hz": 14230000, "mode": "Robot 36", "call": ""},
+  {"file": "20261218T193602Z_14.230MHz_Scottie1.png", "time": "2026-12-18T19:36:02Z", "freq_hz": 14230000, "mode": "Scottie 1"},
+  {"file": "20261218T195949Z_14.230MHz_Martin2.png", "time": "2026-12-18T19:59:49Z", "freq_hz": 14230000, "mode": "Martin 2"},
+  {"file": "20261218T200950Z_14.230MHz_Martin2.png", "time": "2026-12-18T20:09:50Z", "freq_hz": 14230000, "mode": "Martin 2"},
+  {"file": "20261218T202609Z_14.230MHz_Scottie2.png", "time": "2026-12-18T20:26:09Z", "freq_hz": 14230000, "mode": "Scottie 2"}
 ]
