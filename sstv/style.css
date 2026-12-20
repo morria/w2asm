@@ -37,27 +37,6 @@ h2 {
 	text-transform: uppercase;
 	margin: 0 0 0.7em;
 }
-#mine { margin: 48px 0 0; padding-top: 28px; border-top: 1px solid var(--line); }
-.cards {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-	gap: 26px 32px;
-	margin-top: 20px;
-}
-/* column widths are the two files' pixel widths, so each pair is to scale */
-.card { max-width: 420px; display: grid; grid-template-columns: 1152fr 320fr; gap: 14px; }
-.card a {
-	display: grid;
-	grid-template-rows: 1fr 44px;
-	align-items: end;
-	color: var(--fg2);
-	font-size: 13px;
-	line-height: 18px;
-	font-variant-numeric: tabular-nums;
-}
-.card img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 3px; }
-.card span { align-self: start; padding-top: 8px; white-space: nowrap; }
-.card b { display: block; color: var(--fg); font-weight: 500; letter-spacing: 0.04em; }
 .sub { color: var(--fg2); max-width: 560px; margin: 0 0 0.6em; }
 #count { color: var(--fg3); }
 
